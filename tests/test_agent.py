@@ -60,6 +60,37 @@ def test_R24b_refund_issuance_pauses_for_staff():
     assert "__interrupt__" in result
 
 
+def test_L6a_staff_refund_decision_is_logged_and_resumes(tmp_path):
+    from copilot.cli import resume_refund_after_staff_decision
+
+    class PausedAgent:
+        def __init__(self):
+            self.resume_command = None
+            self.config = None
+
+        def invoke(self, command, config):
+            self.resume_command = command
+            self.config = config
+            return {"resumed": True}
+
+    agent = PausedAgent()
+    log_path = tmp_path / "copilot.jsonl"
+
+    result = resume_refund_after_staff_decision(
+        agent, "chat-a", "reject", "Customer did not provide proof", str(log_path)
+    )
+
+    assert result == {"resumed": True}
+    assert agent.config == {"configurable": {"thread_id": "chat-a"}}
+    assert agent.resume_command.resume["decisions"][0]["type"] == "reject"
+    import json
+    event = json.loads(log_path.read_text(encoding="utf-8"))
+    assert event["event"] == "approval"
+    assert event["tool"] == "issue_refund"
+    assert event["decision"] == "reject"
+    assert event["reason"] == "Customer did not provide proof"
+
+
 def test_R25a_order_facts_come_from_store():
     agent, _ = make_agent(
         [

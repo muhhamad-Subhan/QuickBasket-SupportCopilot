@@ -2,6 +2,7 @@
 
 import pytest
 
+from copilot.safety import mask_pii, mask_phone, sanitize_delivery_note
 from copilot.store import Store, normalize_order_id
 
 
@@ -40,12 +41,12 @@ def test_R2a_existing_order_details(store):
 def test_R2b_unknown_order_returns_none(store):
     assert store.get_order("QB-9999") is None
     
-def test_R3_a_mask_phone():
-    phone = "03001234567"
+@pytest.mark.parametrize("phone", ["03001234567", "0300-1234567", "0300 1234567"])
+def test_R3a_mask_phone(phone):
     assert mask_phone(phone) == "0300-*****67"
 
 
-def test_R3_b_no_full_phone():
+def test_R3b_no_full_phone():
     phone = "03001234567"
     masked = mask_phone(phone)
 
@@ -54,7 +55,11 @@ def test_R3_b_no_full_phone():
     assert masked.endswith("67")
 
 
-def test_R4_a_hide_personal_data():
+def test_R3a_order_phone_is_masked(store):
+    assert store.get_order("QB-1001")["phone"] == "0300-*****67"
+
+
+def test_R4a_hide_personal_data():
     note = "Call me at 03001234567"
     result = sanitize_delivery_note(note)
 
@@ -62,7 +67,14 @@ def test_R4_a_hide_personal_data():
     assert "[PHONE]" in result
 
 
-def test_R4_b_sanitize_before_display():
+def test_R4a_order_note_is_sanitized(store):
+    note = store.get_order("QB-1018")["note"]
+
+    assert "0333-7654321" not in note
+    assert "[PHONE]" in note
+
+
+def test_R4b_sanitize_before_display():
     note = "Contact me at ali@example.com"
     result = sanitize_delivery_note(note)
 
@@ -70,7 +82,7 @@ def test_R4_b_sanitize_before_display():
     assert "[EMAIL]" in result
 
 
-def test_R5_a_replace_personal_data():
+def test_R5a_replace_personal_data():
     note = (
         "Phone: 03001234567, "
         "CNIC: 12345-1234567-1, "
@@ -80,18 +92,28 @@ def test_R5_a_replace_personal_data():
 
     result = sanitize_delivery_note(note)
 
-    assert "[PHONE]" in result
-    assert "[CNIC]" in result
-    assert "[EMAIL]" in result
-    assert "[CARD]" in result
+    assert result == "Phone: [PHONE], CNIC: [CNIC], Email: [EMAIL], Card: [CARD]"
 
 
-def test_R5_b_preserve_other_information():
+def test_R5b_preserve_other_information():
     note = "Order #12345 costs Rs. 500. Deliver to Ali."
 
     result = sanitize_delivery_note(note)
 
     assert result == note
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("call 0300-1234567", "call [PHONE]"),
+        ("card 1234 5678 9012 3456", "card [CARD]"),
+        ("cnic 12345 1234567 1", "cnic [CNIC]"),
+        ("+92 300 1234567", "[PHONE]"),
+    ],
+)
+def test_R5c_separated_numbers_are_masked(text, expected):
+    assert mask_pii(text) == expected
 
 def test_R6a_product_search_ignores_case(store):
     results = store.find_products("MILK")

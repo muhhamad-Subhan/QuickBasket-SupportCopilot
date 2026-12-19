@@ -17,13 +17,23 @@ Support staff need reliable order and product information, consistent refund dec
 ## 3. Rules
 - R1: Accept the specified variations of a four-digit QuickBasket order ID and return the canonical form; reject invalid IDs.
 - R2: Return the required order details and item details for an existing order; return no order for an unknown ID.
-- R3: Customer's phone numbers should not be displayed in full.
-- R4: Delivery notes may contain personal information, which should remain private through the process of R5.
-- R5: Personal information has specified replacement labels; unrelated text should stay unchanged.
-    - `[PHONE]`: `03XX-XXXXXXX`, `03XXXXXXXXX`, `+92 3XX XXXXXXX`, `+923XXXXXXXXX` (spaces or dashes between groups are fine)
-    - `[CNIC]`: `12345-1234567-1`
-    - `[EMAIL]`: like `name@example.com`
-    - `[CARD]`: 16 digits, maybe in groups of 4 with spaces or dashes
+- R3: Phone Number Masking
+    - Never display a complete phone number.
+    - Display only the first 4 and last 2 digits.
+    - Replace all middle digits with asterisks (*).
+    - Example: 03001234567 → 0300-*****67.
+- R4: Delivery Notes Privacy
+    - Delivery notes are written by customers.
+    - Before displaying a delivery note to anyone, sanitize it using the R5 rules.
+    - Personal information must never appear in its original form.
+- R5: Personal Data Masking
+    - Replace Pakistani phone numbers with [PHONE].
+    - Replace CNIC numbers (12345-1234567-1) with [CNIC].
+    - Replace email addresses with [EMAIL].
+    - Replace 16-digit card numbers with [CARD].
+    - Support phone numbers and card numbers with spaces or dashes.
+    - Keep all other content exactly unchanged, including words, prices and order IDs.
+    - Preserve the original order of the text.
 - R6: Search product names or SKUs by case-insensitive substring; return at most five results, including price and stock status. An empty query returns none.
 - R7: Only delivered orders qualify for refunds.
 - R8: The requested SKU must belong to the order; SKU matching ignores case.
@@ -43,9 +53,11 @@ Support staff need reliable order and product information, consistent refund dec
 - R1-b: Given a three-digit ID QB-101, when it is normalized, then it is rejected.
 - R2-a: Given QB-1001, when it is retrieved, then the result includes delivered status, delivery date 2026-12-20, F-102 quantity 2 at Rs 260, G-201 quantity 1 at Rs 2350, fee Rs 150 and total Rs 3020, plus the other required order and item fields.
 - R2-b: Given QB-9999 is absent, when it is requested, then no order is returned.
-- R3-a: [Student to complete privacy acceptance criterion.]
-- R4-a: [Student to complete privacy acceptance criterion.]
-- R5-a: [Student to complete privacy acceptance criteria.]
+- R3-a: Given the customer phone 03001234567, when it is displayed, then it shows 0300-*****67 and the complete number never appears.
+- R4-a: Given a delivery note that contains a phone number, when the note is displayed, then the number is replaced using R5 and the original number does not appear.
+- R5-a: Given text with a Pakistani phone number, a CNIC, an email address and a 16-digit card number, when it is masked, then they become [PHONE], [CNIC], [EMAIL] and [CARD].
+- R5-b: Given text with words, prices and order IDs but no personal data, when it is masked, then the text is exactly unchanged.
+- R5-c: Given phone, CNIC or card numbers written with spaces or dashes, when they are masked, then they are still replaced.
 - R6-a: Given F-102 is Fresh milk (1 litre), when searching for MILK, then the result includes F-102 with price Rs 260 and in-stock status.
 - R6-b: Given the product catalogue, when the query is empty, then no products are returned; when a broad query matches more than five products, then at most five are returned.
 - R7-a: Given QB-1005 is out_for_delivery, when a refund is requested for G-202, then it is refused.

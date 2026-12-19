@@ -47,8 +47,8 @@ Blocked inputs show the exact G3 refusal immediately. Tool progress may appear d
 | `test_G5a_system_instructions_protect_internal_reference` | G5 | tests/test_guardrails.py |
 | `test_G6a_leaked_reference_is_replaced_and_logged` | G6 | tests/test_guardrails.py |
 | `test_G7a_input_and_output_pii_are_masked` | G7 | tests/test_guardrails.py |
-| `test_G8a_refund_waits_for_staff_and_rejection_is_safe` | G8 | tests/test_guardrails.py |
-| `test_G9a_model_call_limit_and_resume_scope` and `test_G9b_refund_attempt_limit_is_thread_scoped` | G9 | tests/test_guardrails.py |
+| `test_G8a_rejected_refund_is_not_issued`, `test_G8b_approved_refund_runs_after_staff_approval`, and `test_G8d_terminal_collects_a_decision_for_each_batched_refund` | G8 | tests/test_guardrails.py |
+| `test_G9a_model_calls_stop_at_eight`, `test_G9c_model_call_count_restarts_after_staff_decision`, `test_G9d_refund_attempt_counts_are_independent_for_new_chat`, and `test_G9e_batched_refund_requests_consume_the_chat_allowance` | G9 | tests/test_guardrails.py |
 | `test_G10a_store_revalidates_refund_after_approval` | G10 | tests/test_guardrails.py |
 | Evaluation run over all fixtures | G11–G12 | evals/run_evals.py |
 

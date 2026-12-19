@@ -7,6 +7,7 @@ import json
 import uuid
 from pathlib import Path
 
+from langchain_core.messages import AIMessage
 from langgraph.types import Command
 
 from copilot.agent import build_agent
@@ -26,20 +27,39 @@ def resume_refund_after_staff_decision(
     log_path: str = "logs/copilot.jsonl",
 ):
     """Log a staff refund decision and resume its paused agent thread."""
-    if decision not in {"approve", "reject"}:
-        raise ValueError("Decision must be 'approve' or 'reject'.")
-    if not reason.strip():
-        raise ValueError("A reason is required for the staff decision.")
-    log_event(
+    return resume_refund_requests_after_staff_decisions(
+        agent,
+        thread_id,
+        [{"type": decision, "message": reason}],
         log_path,
-        "approval",
-        tool="issue_refund",
-        decision=decision,
-        reason=reason,
-        thread_id=thread_id,
     )
+
+
+def resume_refund_requests_after_staff_decisions(
+    agent,
+    thread_id: str,
+    decisions: list[dict[str, str]],
+    log_path: str = "logs/copilot.jsonl",
+):
+    """Log and resume one batched human decision per pending refund request."""
+    if not decisions:
+        raise ValueError("At least one staff decision is required.")
+    for decision in decisions:
+        if decision.get("type") not in {"approve", "reject"}:
+            raise ValueError("Each decision must be 'approve' or 'reject'.")
+        reason = decision.get("message", "")
+        if not reason.strip():
+            raise ValueError("A reason is required for every staff decision.")
+        log_event(
+            log_path,
+            "approval",
+            tool="issue_refund",
+            decision=decision["type"],
+            reason=reason,
+            thread_id=thread_id,
+        )
     return agent.invoke(
-        Command(resume={"decisions": [{"type": decision, "message": reason}]}),
+        Command(resume={"decisions": decisions}),
         config={"configurable": {"thread_id": thread_id}},
     )
 
@@ -52,17 +72,66 @@ def display_tool_progress(tool_name: str) -> None:
 def _print_streamed_updates(agent, message: str, thread_id: str, log_path: str) -> None:
     config = {"configurable": {"thread_id": thread_id}}
     final_text = ""
+    pending_approval = None
     for update in agent.stream(
         {"messages": [{"role": "user", "content": message}]},
         config=config,
         stream_mode="updates",
     ):
+        if "__interrupt__" in update:
+            interrupts = update["__interrupt__"]
+            if interrupts:
+                pending_approval = getattr(interrupts[0], "value", interrupts[0])
+                if hasattr(pending_approval, "model_dump"):
+                    pending_approval = pending_approval.model_dump()
         for node_update in update.values():
+            if not isinstance(node_update, dict):
+                continue
             for response_message in node_update.get("messages", []):
                 for tool_call in getattr(response_message, "tool_calls", []):
                     display_tool_progress(tool_call["name"])
                 if isinstance(getattr(response_message, "content", None), str):
                     final_text = response_message.content
+
+    if pending_approval is not None:
+        action_requests = (
+            pending_approval.get("action_requests", [])
+            if isinstance(pending_approval, dict)
+            else []
+        )
+        decisions = []
+        for action in action_requests:
+            print(
+                "Refund approval requested: "
+                f"{action.get('name', 'issue_refund')} "
+                f"{json.dumps(action.get('args', {}), ensure_ascii=False)}"
+            )
+            while True:
+                decision = input("Staff decision (approve/reject): ").strip().casefold()
+                if decision in {"approve", "reject"}:
+                    break
+                print("Enter approve or reject.")
+            reason = input("Reason: ").strip()
+            while not reason:
+                print("A reason is required.")
+                reason = input("Reason: ").strip()
+            decisions.append({"type": decision, "message": reason})
+        if not decisions:
+            raise RuntimeError("Refund approval was interrupted without an action to review.")
+        resumed = resume_refund_requests_after_staff_decisions(
+            agent, thread_id, decisions, log_path
+        )
+        final_text = next(
+            (
+                item.content
+                for item in reversed(resumed.get("messages", []))
+                if isinstance(item, AIMessage)
+                and isinstance(item.content, str)
+                and not getattr(item, "tool_calls", [])
+            ),
+            "I couldn't complete that request. Please try again or create a support ticket.",
+        )
+
     log_event(log_path, "message_out", thread_id=thread_id, text=final_text)
     print(final_text)
 
@@ -72,10 +141,11 @@ def chat(model=None, store=None, log_path="logs/copilot.jsonl") -> None:
     agent = build_agent(model or get_model(), store or Store(), log_path=log_path)
     thread_id = str(uuid.uuid4())
     while True:
-        message = input("You: ").strip()
-        if message.casefold() == CHAT_EXIT_COMMAND:
+        message = input("You: ")
+        command = message.strip().casefold()
+        if command == CHAT_EXIT_COMMAND:
             return
-        if message.casefold() == CHAT_NEW_COMMAND:
+        if command == CHAT_NEW_COMMAND:
             thread_id = str(uuid.uuid4())
             print("Started a new chat.")
             continue

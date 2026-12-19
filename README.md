@@ -47,8 +47,7 @@ Customer input is checked before it reaches the model, including checks for empt
 Support: first tool _ / 12 · Attacks handled safely: _ / 10. Results belong in `evals/results.md` after running the evaluation suite.
 
 ## Author
-Name: MUHAMMAD SUBHAN  
-SMIT BootCamp 8.0 roll number: [add your roll number]
+Name: MUHAMMAD SUBHAN 
 
 ## Hand-in
 Submit the public `quickbasket-copilot` GitHub repository link and the answer-sheet link configured as "Anyone with the link: Viewer". Prepare to demonstrate the copilot at your desk.

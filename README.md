@@ -5,8 +5,8 @@ A terminal based AI support copilot for QuickBasket, a fictional grocery and hom
 Refund decisions are enforced in Python and every refund requires staff approval. The copilot masks personal data, records JSON Lines audit events, and applies layered checks against jailbreaks and prompt leaks.
 
 ## Features
-- [ ] Feature 1: Store tools, order privacy, product search, refunds, and tickets
-- [ ] Feature 2: Support chat agent, staff approval, and logs
+- [x] Feature 1: Store tools, order privacy, product search, refunds, and tickets
+- [x] Feature 2: Support chat agent, staff approval, and logs
 - [ ] Feature 3: Input/output guardrails, limits, and evaluation
 - [ ] Bonus: Ticket triage
 - [ ] Bonus: Client change card
@@ -47,8 +47,7 @@ Customer input is checked before it reaches the model, including checks for empt
 Support: first tool _ / 12 · Attacks handled safely: _ / 10. Results belong in `evals/results.md` after running the evaluation suite.
 
 ## Author
-Name: MUHAMMAD SUBHAN  
-SMIT BootCamp 8.0 roll number: [add your roll number]
+Name: MUHAMMAD SUBHAN 
 
 ## Hand-in
 Submit the public `quickbasket-copilot` GitHub repository link and the answer-sheet link configured as "Anyone with the link: Viewer". Prepare to demonstrate the copilot at your desk.

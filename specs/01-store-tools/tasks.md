@@ -1,7 +1,7 @@
 # Tasks: Store tools and privacy
 
 - Feature: 01 Store tools and privacy
-- Status: Ready for review
+- Status: Done
 
 ## Task 1: Write business acceptance tests
 - [x] Add offline tests for order lookup, products, refunds and tickets in `tests/test_store.py`.

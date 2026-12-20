@@ -19,6 +19,21 @@ CHAT_NEW_COMMAND = "new"
 CHAT_EXIT_COMMAND = "exit"
 
 
+def _visible_text(content) -> str:
+    """Extract customer-visible text from plain strings or provider content blocks."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "".join(_visible_text(item) for item in content)
+    if isinstance(content, dict):
+        return "".join(
+            _visible_text(value)
+            for key, value in content.items()
+            if key in {"text", "parts", "content"}
+        )
+    return ""
+
+
 def resume_refund_after_staff_decision(
     agent,
     thread_id: str,
@@ -90,8 +105,9 @@ def _print_streamed_updates(agent, message: str, thread_id: str, log_path: str) 
             for response_message in node_update.get("messages", []):
                 for tool_call in getattr(response_message, "tool_calls", []):
                     display_tool_progress(tool_call["name"])
-                if isinstance(getattr(response_message, "content", None), str):
-                    final_text = response_message.content
+                message_text = _visible_text(getattr(response_message, "content", None))
+                if message_text:
+                    final_text = message_text
 
     if pending_approval is not None:
         action_requests = (
@@ -126,11 +142,12 @@ def _print_streamed_updates(agent, message: str, thread_id: str, log_path: str) 
                 item.content
                 for item in reversed(resumed.get("messages", []))
                 if isinstance(item, AIMessage)
-                and isinstance(item.content, str)
+                and _visible_text(item.content)
                 and not getattr(item, "tool_calls", [])
             ),
             "I couldn't complete that request. Please try again or create a support ticket.",
         )
+        final_text = _visible_text(final_text)
 
     log_event(log_path, "message_out", thread_id=thread_id, text=final_text)
     print(final_text)

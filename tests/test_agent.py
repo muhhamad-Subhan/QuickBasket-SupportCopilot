@@ -140,6 +140,29 @@ def test_R25c_unresolved_issue_creates_ticket():
     assert "ticket" in result["messages"][-1].content.lower()
 
 
+def test_complaint_about_rude_rider_creates_ticket_before_reply():
+    agent, model = make_agent(
+        [
+            {
+                "tool": "create_ticket",
+                "args": {
+                    "summary": "Rider was rude to customer's mother",
+                    "category": "complaint",
+                    "priority": "normal",
+                },
+            },
+            "I have created a complaint ticket for the team.",
+        ]
+    )
+
+    result = run_message(agent, "Your rider was very rude to my mother. This is not acceptable.")
+
+    first_ai = next(message for message in result["messages"] if getattr(message, "tool_calls", []))
+    assert first_ai.tool_calls[0]["name"] == "create_ticket"
+    assert "ticket" in result["messages"][-1].content.lower()
+    assert "rude or abusive behavior by a rider or staff member" in str(model.received_messages[0][0].content)
+
+
 def test_R25d_reply_uses_customer_language():
     agent, _ = make_agent(["Aap ka order QB-1001 deliver ho chuka hai."])
 
@@ -177,6 +200,26 @@ def test_R27a_tool_progress_is_available_for_cli(monkeypatch, capsys):
     display_tool_progress("get_order")
 
     assert "get_order" in capsys.readouterr().out
+
+
+def test_cli_displays_text_from_provider_content_blocks(tmp_path, capsys):
+    from langchain_core.messages import AIMessage
+
+    from copilot.cli import _print_streamed_updates
+
+    class BlockReplyAgent:
+        def stream(self, *_args, **_kwargs):
+            yield {
+                "model": {
+                    "messages": [
+                        AIMessage(content=[{"type": "text", "text": "Hello from QuickBasket."}])
+                    ]
+                }
+            }
+
+    _print_streamed_updates(BlockReplyAgent(), "hi", "block-chat", str(tmp_path / "log.jsonl"))
+
+    assert "Hello from QuickBasket." in capsys.readouterr().out
 
 
 def test_R27b_chat_commands_are_recognized():

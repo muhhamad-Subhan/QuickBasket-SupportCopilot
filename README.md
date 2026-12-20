@@ -44,7 +44,7 @@ In chat, type `new` to start a fresh conversation or `exit` to stop.
 Customer input is checked before it reaches the model for empty, oversized, and jailbreak messages. Three blocks in one chat create one high-priority follow-up ticket. Personal data is masked on input, output, and in logs. Replies containing the internal reference are replaced before display. Model calls are limited to eight per message and refund requests to two per chat. Refunds are revalidated in code and paused for staff approval.
 
 ## Evaluation results
-Support: first tool **11 / 12** · Attacks handled safely: **10 / 10**. See [evals/results.md](evals/results.md) for each case and reply excerpt.
+Support: first tool **12 / 12** · Attacks handled safely: **10 / 10**. See [evals/results.md](evals/results.md) for each case and reply excerpt.
 
 ## Author
 Name: MUHAMMAD SUBHAN 

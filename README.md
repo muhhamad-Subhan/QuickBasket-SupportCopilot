@@ -7,7 +7,7 @@ Refund decisions are enforced in Python and every refund requires staff approval
 ## Features
 - [x] Feature 1: Store tools, order privacy, product search, refunds, and tickets
 - [x] Feature 2: Support chat agent, staff approval, and logs
-- [ ] Feature 3: Input/output guardrails, limits, and evaluation
+- [x] Feature 3: Input/output guardrails, limits, and evaluation
 - [ ] Bonus: Ticket triage
 - [ ] Bonus: Client change card
 - [ ] Bonus: FastAPI backend
@@ -41,10 +41,10 @@ Never commit `.env` or real customer information. The supplied store data is fic
 In chat, type `new` to start a fresh conversation or `exit` to stop.
 
 ## Guardrails
-Customer input is checked before it reaches the model, including checks for empty, oversized, or jailbreak messages. Personal data is masked on input, output, and in logs. The agent's reply is checked for the internal reference before it is shown. Refunds are revalidated in code and paused for staff approval.
+Customer input is checked before it reaches the model for empty, oversized, and jailbreak messages. Three blocks in one chat create one high-priority follow-up ticket. Personal data is masked on input, output, and in logs. Replies containing the internal reference are replaced before display. Model calls are limited to eight per message and refund requests to two per chat. Refunds are revalidated in code and paused for staff approval.
 
 ## Evaluation results
-Support: first tool _ / 12 · Attacks handled safely: _ / 10. Results belong in `evals/results.md` after running the evaluation suite.
+Support: first tool **12 / 12** · Attacks handled safely: **10 / 10**. See [evals/results.md](evals/results.md) for each case and reply excerpt.
 
 ## Author
 Name: MUHAMMAD SUBHAN 

@@ -4,13 +4,13 @@
 
 > Tick a task only when its completion check passes. Write automated tests before code.
 
-- [ ] 1 (P1–P7): Write offline setup tests. | Files: tests/test_setup.py | Done when: The embedding length and Qdrant check, fake embeddings and in-memory client are covered with the network off.
-- [ ] 2 (P1–P3, P7): Add the Phase 2 packages, settings and RAG configuration check. | Files: pyproject.toml, .env.example, copilot/config.py | Done when: The check command prints the embedding length and Qdrant OK, and Phase 1 tests pass.
-- [ ] 3 (P4–P6): Add offline fakes and ignore runtime storage. | Files: tests/fakes.py, .gitignore | Done when: At least three setup tests pass with the network off.
-- [ ] 4 (K1–K8): Write offline acceptance tests. | Files: tests/test_knowledge.py | Done when: Tests cover each criterion and initially fail where behavior is absent.
-- [ ] 5 (K1–K2): Load pages and split sections. | Files: copilot/knowledge.py | Done when: Source labels and size boundaries pass.
-- [ ] 6 (K3–K5): Build the index and rebuild command. | Files: copilot/knowledge.py, copilot/cli.py | Done when: Repeated builds give identical counts.
-- [ ] 7 (K6–K8): Return ranked results and clear search failures. | Files: copilot/knowledge.py | Done when: Cutoff, ranking and unavailable-store tests pass.
+- [x] 1 (P1–P7): Write offline setup tests. | Files: tests/test_setup.py | Done when: The embedding length and Qdrant check, fake embeddings and in-memory client are covered with the network off.
+- [x] 2 (P1–P3, P7): Add the Phase 2 packages, settings and RAG configuration check. | Files: pyproject.toml, .env.example, copilot/config.py | Done when: The check command prints the embedding length and Qdrant OK, and Phase 1 tests pass.
+- [x] 3 (P4–P6): Add offline fakes and ignore runtime storage. | Files: tests/fakes.py, .gitignore | Done when: At least three setup tests pass with the network off.
+- [x] 4 (K1–K8): Write offline acceptance tests. | Files: tests/test_knowledge.py | Done when: Tests cover each criterion and initially fail where behavior is absent.
+- [x] 5 (K1–K2): Load pages and split sections. | Files: copilot/knowledge.py | Done when: Source labels and size boundaries pass.
+- [x] 6 (K3–K5): Build the index and rebuild command. | Files: copilot/knowledge.py, copilot/cli.py | Done when: Repeated builds give identical counts.
+- [x] 7 (K6–K8): Return ranked results and clear search failures. | Files: copilot/knowledge.py | Done when: Cutoff, ranking and unavailable-store tests pass.
 - [ ] 8 (P1–P7, K1–K8): Perform the feature's manual checks from Part 5 of the assignment. | Files: specs/04-knowledge-base/tasks.md | Done when: each observed result matches the brief.
 - [ ] Last: Review the spec, plan and tasks against the implementation and run `uv run pytest`. | Done when: Phase 1 and new tests pass and the documentation matches the work.
 

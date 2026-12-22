@@ -58,3 +58,51 @@ def test_setup_loads_local_environment_file(tmp_path, monkeypatch) -> None:
     )
 
     assert _settings() == ("test-key", "google_genai:test-model", 6)
+
+
+def test_P3_rag_check(monkeypatch, capsys):
+    from copilot import config
+    from tests.fakes import fake_embeddings, memory_qdrant
+
+    monkeypatch.setattr(config, 'get_embeddings', fake_embeddings)
+    monkeypatch.setattr(config, 'get_vector_client', memory_qdrant)
+    config.rag_check()
+    output = capsys.readouterr().out
+    assert '64' in output and 'Qdrant OK' in output
+
+
+def test_P4_offline_fakes():
+    from tests.fakes import fake_embeddings, memory_qdrant
+
+    embeddings = fake_embeddings()
+    assert embeddings.embed_query('hello') == embeddings.embed_query('hello')
+    client = memory_qdrant()
+    assert client.get_collections().collections == []
+    client.close()
+
+
+def test_P5_runtime_storage_ignored():
+    from pathlib import Path
+
+    ignored = Path('.gitignore').read_text(encoding='utf-8').splitlines()
+    assert 'db/' in ignored and 'qdrant_data/' in ignored
+
+
+def test_P1_phase_two_dependencies():
+    import tomllib
+
+    with open('pyproject.toml', 'rb') as project:
+        dependencies = tomllib.load(project)['project']['dependencies']
+    names = {dependency.split('>=')[0] for dependency in dependencies}
+    assert {'langchain', 'langgraph', 'langchain-qdrant', 'langchain-text-splitters',
+            'fastapi', 'uvicorn', 'httpx'} <= names
+
+
+def test_P2_phase_two_settings_are_listed():
+    from pathlib import Path
+
+    lines = Path('.env.example').read_text(encoding='utf-8').splitlines()
+    settings = {line.split('=', 1)[0] for line in lines if '=' in line and not line.startswith('#')}
+    assert {'EMBEDDING_MODEL', 'EMBEDDING_DIM', 'QDRANT_URL', 'QDRANT_API_KEY',
+            'QDRANT_PATH', 'QDRANT_COLLECTION', 'MIN_SCORE', 'DB_PATH',
+            'FRONTEND_ORIGIN', 'MAX_MESSAGES_PER_10_MIN'} <= settings

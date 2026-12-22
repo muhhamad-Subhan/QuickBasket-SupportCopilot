@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import uuid
 from pathlib import Path
 
@@ -179,10 +180,21 @@ def chat(model=None, store=None, log_path="logs/copilot.jsonl") -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["chat", "logs"])
+    parser.add_argument("command", choices=["chat", "logs", "rebuild-index"])
     parser.add_argument("--last", type=int, default=None)
     args = parser.parse_args()
-    if args.command == "chat":
+    if args.command == "rebuild-index":
+        from copilot.config import get_embeddings, get_vector_client
+        from copilot.knowledge import build_index
+
+        client = get_vector_client()
+        try:
+            counts = build_index(client, get_embeddings(),
+                                 collection=os.getenv('QDRANT_COLLECTION', 'quickbasket_help'))
+            print(f"Indexed {counts['pages']} pages and {counts['chunks']} chunks.")
+        finally:
+            client.close()
+    elif args.command == "chat":
         chat()
     elif args.last is None:
         print(json.dumps(summarize_logs("logs/copilot.jsonl"), indent=2))

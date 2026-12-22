@@ -9,6 +9,20 @@ from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 
 
+def fake_embeddings():
+    """Return deterministic offline embeddings."""
+    from langchain_core.embeddings import DeterministicFakeEmbedding
+
+    return DeterministicFakeEmbedding(size=64)
+
+
+def memory_qdrant():
+    """Return a fresh in-memory vector client."""
+    from qdrant_client import QdrantClient
+
+    return QdrantClient(':memory:')
+
+
 class FakeChatModel(BaseChatModel):
     """Return scripted text or tool calls and record each received message list."""
 

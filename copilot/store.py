@@ -61,7 +61,7 @@ class Store:
         path = Path(db_path)
         if str(db_path) != ":memory:":
             path.parent.mkdir(parents=True, exist_ok=True)
-        connection = sqlite3.connect(str(db_path))
+        connection = sqlite3.connect(str(db_path), check_same_thread=False)
         connection.row_factory = sqlite3.Row
         connection.execute(
             "CREATE TABLE IF NOT EXISTS store_refunds ("

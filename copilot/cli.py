@@ -15,6 +15,7 @@ from copilot.agent import build_agent
 from copilot.config import get_model
 from copilot.logs import log_event, summarize_logs
 from copilot.store import Store
+from copilot.tickets import TicketDesk, approve_refund_ticket, reject_refund_ticket
 
 CHAT_NEW_COMMAND = "new"
 CHAT_EXIT_COMMAND = "exit"
@@ -178,9 +179,83 @@ def chat(model=None, store=None, log_path="logs/copilot.jsonl") -> None:
         _print_streamed_updates(agent, message, thread_id, log_path)
 
 
+def staff_command(arguments: list[str], store=None, desk=None, log_path: str = "logs/copilot.jsonl") -> None:
+    """Run one staff desk command and print its result."""
+    from copilot.config import _load_settings
+
+    _load_settings()
+    db_path = os.getenv("DB_PATH") or "db/quickbasket.db"
+    store = store if store is not None else Store(db_path=db_path)
+    desk = desk if desk is not None else TicketDesk(db_path)
+
+    if not arguments:
+        print("Usage: staff tickets|ticket|reply|status|approve|reject")
+        return
+    action, *rest = arguments
+    required = {"ticket": 1, "reply": 2, "status": 2, "approve": 1, "reject": 2}
+    if action in required and len(rest) < required[action]:
+        print("Missing arguments.")
+        return
+
+    if action == "tickets":
+        for ticket in desk.open_tickets():
+            print(
+                f"{ticket['ticket_id']} {ticket['priority']} {ticket['status']} "
+                f"{ticket['summary']}"
+            )
+    elif action == "ticket":
+        ticket = desk.get(rest[0])
+        print(json.dumps(ticket, indent=2, ensure_ascii=False) if ticket else "Ticket not found.")
+    elif action == "reply":
+        result = desk.reply(rest[0], rest[1])
+        if result.get("ok"):
+            log_event(log_path, "ticket_updated", ticket_id=rest[0], status=result["status"])
+        print(result)
+    elif action == "status":
+        result = desk.set_status(rest[0], rest[1])
+        if result.get("ok"):
+            log_event(log_path, "ticket_updated", ticket_id=rest[0], status=rest[1])
+        print(result)
+    elif action == "approve":
+        result = approve_refund_ticket(desk, store, rest[0])
+        if result.get("ok"):
+            log_event(
+                log_path,
+                "refund_paid",
+                refund_id=result["refund_id"],
+                amount=result["amount"],
+            )
+        print(result)
+    elif action == "reject":
+        result = reject_refund_ticket(desk, rest[0], " ".join(rest[1:]))
+        print(result)
+    else:
+        print("Unknown staff command.")
+
+
+def staff_main(arguments: list[str]) -> None:
+    """Parse and run the staff desk commands."""
+    parser = argparse.ArgumentParser(prog="copilot.cli staff")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("tickets")
+    for name in ("ticket", "reply", "status", "approve", "reject"):
+        command = commands.add_parser(name)
+        command.add_argument("ticket_id")
+        if name in ("reply", "status", "reject"):
+            command.add_argument("text")
+    args = parser.parse_args(arguments)
+    rest = []
+    if getattr(args, "ticket_id", None):
+        rest.append(args.ticket_id)
+    if getattr(args, "text", None):
+        rest.append(args.text)
+    staff_command([args.command, *rest])
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["chat", "logs", "rebuild-index"])
+    parser.add_argument("command", choices=["chat", "logs", "rebuild-index", "staff"])
+    parser.add_argument("rest", nargs="*")
     parser.add_argument("--last", type=int, default=None)
     args = parser.parse_args()
     if args.command == "rebuild-index":
@@ -196,6 +271,8 @@ def main() -> None:
             client.close()
     elif args.command == "chat":
         chat()
+    elif args.command == "staff":
+        staff_command(args.rest)
     elif args.last is None:
         print(json.dumps(summarize_logs("logs/copilot.jsonl"), indent=2))
     else:

@@ -96,6 +96,16 @@ def _json(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, default=str)
 
 
+def _triage_fields(text: str, model) -> dict:
+    """Triage a new ticket, returning an empty dict when triage fails."""
+    try:
+        from copilot.triage import triage_fields
+
+        return triage_fields(text, model)
+    except Exception:
+        return {}
+
+
 def _turn_messages(messages: list) -> list:
     """Return only the messages after the latest customer message."""
     last_human = max(
@@ -281,10 +291,13 @@ def build_customer_agent(
                     "amount": paid["amount"],
                 }
 
+            triage = _triage_fields(f"{order_id} {sku} {reason}", model)
             ticket = desk.create(
                 customer_id=runtime.context.customer_id,
                 reason="refund_review",
                 summary=f"Refund review for {order_id} {sku}"[:200],
+                category=triage.get("category", "refund"),
+                priority=triage.get("priority"),
                 order_id=order["order_id"],
                 refund={"sku": sku, "amount": amount, "refund_reason": reason},
             )
@@ -327,10 +340,22 @@ def build_customer_agent(
                 runtime.context.customer_id
             ):
                 return _json({"ok": False, "error": "Order not found."})
+            order_id = order["order_id"]
+
+        triage = _triage_fields(summary, model)
+        if order_id is None and triage.get("order_id"):
+            order = store.get_order(triage["order_id"])
+            if order is not None and order["order_id"] in customer_order_ids(
+                runtime.context.customer_id
+            ):
+                order_id = order["order_id"]
+
         result = desk.create(
             customer_id=runtime.context.customer_id,
             reason=reason,
             summary=summary[:200],
+            category=triage.get("category", "other"),
+            priority=triage.get("priority"),
             order_id=order_id,
         )
         if result.get("ok"):

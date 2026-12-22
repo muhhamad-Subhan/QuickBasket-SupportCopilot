@@ -42,36 +42,30 @@ class ChatRequest(BaseModel):
     message: str
 
 
-class _PendingDesk:
-    """Placeholder until the Feature 6 ticket desk is available."""
-
-    def create(self, *args, **kwargs) -> dict:
-        return {"ok": False, "error": "The ticket desk is not available yet."}
-
-    def for_customer(self, customer_id: str) -> list:
-        return []
-
-
 def _default_search() -> HelpSearch:
     return HelpSearch(get_vector_client(), get_embeddings())
 
 
+def _default_db_path() -> str:
+    return os.getenv("DB_PATH") or "db/quickbasket.db"
+
+
 def _default_desk():
-    try:
-        from copilot.tickets import TicketDesk
-    except ImportError:
-        return _PendingDesk()
-    _load_settings()
-    return TicketDesk(os.getenv("DB_PATH", "db/quickbasket.db"))
+    from copilot.tickets import TicketDesk
+
+    return TicketDesk(_default_db_path())
 
 
 def _detect_handover(message: str):
-    """Use the Feature 6 handover check when it is available."""
-    try:
-        from copilot.tickets import detect_handover
-    except ImportError:
-        return None
+    from copilot.tickets import detect_handover
+
     return detect_handover(message)
+
+
+def _triage_fields(text: str, model) -> dict:
+    from copilot.triage import triage_fields
+
+    return triage_fields(text, model)
 
 
 def _bearer_token(request: Request) -> str | None:
@@ -102,7 +96,7 @@ def create_app(
         max_messages = int(os.getenv("MAX_MESSAGES_PER_10_MIN", "20"))
 
     model = model if model is not None else get_model()
-    store = store if store is not None else Store()
+    store = store if store is not None else Store(db_path=_default_db_path())
     customers = customers if customers is not None else load_customers()
     search = search if search is not None else _default_search()
     desk = desk if desk is not None else _default_desk()
@@ -219,10 +213,21 @@ def create_app(
         ticket = None
         reason = _detect_handover(payload.message)
         if reason:
+            triage = _triage_fields(payload.message, model)
+            order_id = triage.get("order_id")
+            if order_id:
+                order = store.get_order(order_id)
+                if order is None or order_id not in customers.get(customer_id, {}).get(
+                    "order_ids", []
+                ):
+                    order_id = None
             created = desk.create(
                 customer_id=customer_id,
                 reason=reason,
                 summary=payload.message.strip()[:200] or "Customer needs help",
+                category=triage.get("category", "other"),
+                priority=triage.get("priority"),
+                order_id=order_id,
             )
             if created.get("ok"):
                 ticket = {"ticket_id": created["ticket_id"], "status": created["status"]}

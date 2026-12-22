@@ -40,6 +40,26 @@ def tool_messages(model, name):
     return list(found.values())
 
 
+def test_A5d_agent_requests_roman_urdu(tmp_path):
+    agent, model = make_agent(
+        ['Refund 3 se 5 working days mein milta hai.'],
+        log_path=tmp_path / 'copilot.jsonl',
+    )
+    reply = chat_once(agent, 'C-101', 'roman-urdu', 'Refund kitne din mein milta hai?')
+    assert reply['reply'] == 'Refund 3 se 5 working days mein milta hai.'
+    assert any('Roman Urdu' in str(message.content) for message in model.received_messages[0])
+
+
+def test_A4_find_products_returns_store_results(tmp_path):
+    agent, model = make_agent(
+        [{'tool': 'find_products', 'args': {'query': 'milk'}}, 'Here are the matching products.'],
+        log_path=tmp_path / 'copilot.jsonl',
+    )
+    chat_once(agent, 'C-101', 'products', 'Do you have milk?')
+    products = json.loads(tool_messages(model, 'find_products')[0].content)
+    assert isinstance(products, list) and products
+
+
 def test_A1_check_login():
     assert check_login(CUSTOMERS, "C-101", "4567") is True
     assert check_login(CUSTOMERS, "C-101", "0000") is False
@@ -151,12 +171,72 @@ def test_A9_ticket_comes_from_tool_result(tmp_path):
     agent, _ = make_agent(
         [
             {"tool": "create_ticket", "args": {"summary": "Need help", "reason": "asked_for_human"}},
+            {
+                "category": "order_status",
+                "priority": "normal",
+                "language": "english",
+                "order_id": None,
+                "summary": "Need help",
+                "needs_human": True,
+            },
             "I created a ticket.",
         ],
         log_path=tmp_path / "copilot.jsonl",
     )
     reply = chat_once(agent, "C-101", "chat-1", "I need a person")
     assert reply["ticket"] == {"ticket_id": "T-0001", "status": "open"}
+
+
+def test_T8b_small_refund_is_paid(tmp_path):
+    agent, model = make_agent(
+        [
+            {"tool": "request_refund", "args": {"order_id": "QB-1001", "sku": "F-102", "reason": "damaged"}},
+            "Your refund is paid.",
+        ],
+        log_path=tmp_path / "copilot.jsonl",
+    )
+    chat_once(agent, "C-101", "chat-1", "Refund my milk")
+    result = json.loads(tool_messages(model, "request_refund")[0].content)
+    assert result["result"] == "paid"
+    assert result["amount"] == 520
+
+
+def test_T8d_large_refund_becomes_a_review_ticket(tmp_path):
+    desk = FakeTicketDesk()
+    agent, model = make_agent(
+        [
+            {"tool": "request_refund", "args": {"order_id": "QB-1003", "sku": "E-401", "reason": "damaged"}},
+            {
+                "category": "refund",
+                "priority": "high",
+                "language": "english",
+                "order_id": "QB-1003",
+                "summary": "Refund review",
+                "needs_human": True,
+            },
+            "I sent this to the team.",
+        ],
+        desk=desk,
+        log_path=tmp_path / "copilot.jsonl",
+    )
+    chat_once(agent, "C-103", "chat-1", "Refund my kettle")
+    result = json.loads(tool_messages(model, "request_refund")[0].content)
+    assert result["result"] == "ticket"
+    assert desk.tickets["T-0001"]["refund"]["amount"] == 6500
+
+
+def test_T8c_undelivered_order_is_refused(tmp_path):
+    agent, model = make_agent(
+        [
+            {"tool": "request_refund", "args": {"order_id": "QB-1005", "sku": "G-202", "reason": "damaged"}},
+            "That order cannot be refunded yet.",
+        ],
+        log_path=tmp_path / "copilot.jsonl",
+    )
+    chat_once(agent, "C-105", "chat-1", "Refund my order")
+    result = json.loads(tool_messages(model, "request_refund")[0].content)
+    assert result["result"] == "refused"
+    assert "delivered" in result["message"]
 
 
 def test_A11_tool_failure_returns_an_offer_instead_of_crashing(tmp_path):

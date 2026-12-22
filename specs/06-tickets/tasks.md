@@ -20,3 +20,12 @@
 - [ ] Ask to talk to a person twice and compare the ticket numbers.
 - [ ] Request help for the kettle safety problem and record its ticket priority.
 - [ ] Restart the backend and confirm the ticket and refund records remain.
+
+## Progress
+
+A live run on 21 December 2026 logged in as C-105 and answered "Where is my order?" with
+QB-1005 out for delivery. The next help question returned not-found, and the following
+model call did not return, so the run was stopped. Task 8 stays open until the checks are
+observed with the live model. The same behaviors are already covered offline by
+`tests/test_tickets.py`, `tests/test_triage.py`, `tests/test_api.py` and
+`tests/test_customer_agent.py`.

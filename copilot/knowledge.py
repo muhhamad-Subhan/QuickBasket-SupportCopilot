@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import os
 from pathlib import Path
 
 from langchain_core.documents import Document
@@ -10,7 +11,7 @@ from langchain_core.embeddings import Embeddings
 from langchain_qdrant import QdrantVectorStore
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from qdrant_client import QdrantClient
-from qdrant_client.models import Distance, VectorParams
+from qdrant_client.models import Distance, Filter, FilterSelector, VectorParams
 
 
 def load_help_pages(folder: str | Path = 'data/help') -> list[Document]:
@@ -59,6 +60,10 @@ def build_index(
     chunks = split_pages(pages)
     dimension = len(embeddings.embed_query('QuickBasket help'))
     if client.collection_exists(collection):
+        # On Windows the local client can leave collection files behind while
+        # they are open. Clear points before removing the collection so that
+        # reopening those files cannot bring old passages back.
+        client.delete(collection_name=collection, points_selector=FilterSelector(filter=Filter()), wait=True)
         client.delete_collection(collection)
     client.create_collection(collection, vectors_config=VectorParams(size=dimension, distance=Distance.COSINE))
     if chunks:
@@ -70,10 +75,17 @@ class HelpSearch:
     """Search the indexed help pages with a minimum similarity score."""
 
     def __init__(self, client: QdrantClient, embeddings: Embeddings,
-                 collection: str = 'quickbasket_help', min_score: float = 0.6):
+                 collection: str = 'quickbasket_help', min_score: float | None = None):
         self.client = client
         self.embeddings = embeddings
         self.collection = collection
+        if min_score is None:
+            from copilot.config import _load_settings
+
+            _load_settings()
+            min_score = float(os.getenv('MIN_SCORE', '0.6'))
+        if not -1 <= min_score <= 1:
+            raise ValueError('MIN_SCORE must be between -1 and 1.')
         self.min_score = min_score
 
     def search(self, query: str) -> dict:

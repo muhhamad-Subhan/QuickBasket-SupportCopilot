@@ -53,6 +53,8 @@ The rebuild command prints page and chunk counts. Search results expose source a
 | test_K6b_top_three | K6-b | tests/test_knowledge.py |
 
 ## 7. Risks
+- The live Lahore example returned a match at 0.60. The cutoff is now 0.70, based on the three manual examples confirmed by the user. Evaluate the full help cases before relying on it for general search quality.
+- Local rebuilds now clear points before deleting the collection. The disk regression test checks that old passages do not return after reopening.
 - Check the acceptance criteria against the supplied brief before implementation.
 - Use temporary storage and fakes for automated tests; keep Phase 1 tests passing.
 - Keep the optional embedding package out unless the lead approves it.

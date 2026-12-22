@@ -73,3 +73,48 @@ def test_K7_cutoff_and_boundary():
 def test_K8_unavailable_store():
     result = HelpSearch(object(), fake_embeddings()).search('delivery')
     assert result['found'] is False and result['results'] == [] and result['error']
+
+
+def test_K5_local_rebuild_removes_old_points(tmp_path):
+    from qdrant_client import QdrantClient
+
+    pages = tmp_path / 'help'
+    pages.mkdir()
+    (pages / 'one.md').write_text('# One\n\n## Topic\nFirst answer.', encoding='utf-8')
+    client = QdrantClient(path=str(tmp_path / 'vectors'))
+    try:
+        first = build_index(client, fake_embeddings(), folder=pages)
+        (pages / 'one.md').write_text('# One\n\n## Topic\nSecond answer.', encoding='utf-8')
+        second = build_index(client, fake_embeddings(), folder=pages)
+        assert client.count('quickbasket_help', exact=True).count == second['chunks'] == first['chunks']
+    finally:
+        client.close()
+    reopened = QdrantClient(path=str(tmp_path / 'vectors'))
+    try:
+        points, _ = reopened.scroll('quickbasket_help', limit=10, with_payload=True)
+        assert len(points) == second['chunks']
+        assert all(point.payload['page_content'] == 'Second answer.' for point in points)
+    finally:
+        reopened.close()
+
+
+def test_K7_configured_cutoff_rejects_lahore_example(monkeypatch):
+    from unittest.mock import patch
+
+    monkeypatch.setenv('MIN_SCORE', '0.70')
+    client, embeddings = memory_qdrant(), fake_embeddings()
+    try:
+        build_index(client, embeddings)
+        search = HelpSearch(client, embeddings)
+        doc = Document(page_content='Delivery areas', metadata={'source': 'Areas', 'file': '02.md'})
+        with patch('copilot.knowledge.QdrantVectorStore.similarity_search_with_score',
+                   return_value=[(doc, 0.6787)]):
+            assert search.search('Do you have a shop in Lahore?')['found'] is False
+        with patch('copilot.knowledge.QdrantVectorStore.similarity_search_with_score',
+                   return_value=[(doc, 0.7318)]):
+            assert search.search('How much is delivery?')['found'] is True
+        with patch('copilot.knowledge.QdrantVectorStore.similarity_search_with_score',
+                   return_value=[(doc, 0.7541)]):
+            assert search.search('doodh kharab tha, wapas kar sakte hain?')['found'] is True
+    finally:
+        client.close()

@@ -12,39 +12,47 @@ Provide a phone-friendly web chat where customers can ask questions and follow t
 |---|---|---|
 | `web/` | `New` | `HTML, CSS and JavaScript for customer chat and tickets.` |
 | `copilot/api.py` | `Changed` | `Serve the page and connect existing responses.` |
+| `copilot/customer_agent.py` | `Changed` | `Keep answers concise and apply store refund results to explicit order-item requests.` |
+| `copilot/store.py` | `Changed` | `Persist new shop orders and enforce product, total and placed-order edit rules.` |
 | `specs/07-web-chat/tasks.md` | `New` | `Track manual checks at desktop and phone widths.` |
 
 ## 3. Data
-Keep the current conversation and displayed ticket list in the page state. A reply supplies text, sources and optional ticket details.
+Keep current conversation, temporary basket and displayed ticket list in page state. Persist shop orders in the configured SQLite database with customer ownership. Keep retrieved source metadata internal. Refund actions use the store's existing eligibility rules and refund records.
 
 ## 4. Functions
 | Function | Input | Output | Rules |
 |---|---|---|---|
-| `GET /` | `None` | `Web chat page` | `W1–W8` |
+| `GET /` | `None` | `Web chat page` | `W1–W8, W10–W12, W14` |
 | `POST /api/login` | `Customer ID and last4` | `Login response` | `W1` |
-| `POST /api/chat` | `Chat ID and message` | `Reply, sources, ticket` | `W2–W4` |
+| `POST /api/signup` | `Name, phone number and area` | `Assigned customer ID and name` | `W9` |
+| `POST /api/chat/stream` | `Chat ID and message` | `Streamed reply and final ticket metadata` | `W2–W4, W10, W14` |
 | `GET /api/tickets` | `Current session` | `Ticket list` | `W5` |
 | `POST /api/logout` | `Current session` | `ok` | `W7` |
+| `GET /api/shop/products` | `Current session` | `Product catalogue` | `W12` |
+| `GET /api/shop/orders` | `Current session` | `Own order list` | `W12` |
+| `POST /api/shop/orders` | `Product quantities` | `New order` | `W12` |
+| `PATCH /api/shop/orders/{order_id}` | `Changed product quantities` | `Updated own placed order` | `W12` |
+| `POST /api/shop/orders/{order_id}/cancel` | `Own order ID` | `Staff cancellation request ticket` | `W12` |
+
+## 4a. Server stream
+Use server-sent events with `delta`, `done` and `error` events. A disconnected response cancels the asynchronous agent run. A handover starts in a fresh chat thread after the browser aborts the interrupted reply.
 
 ## 5. Screens
-Use a login view, chat view and My tickets view. Show typing while waiting, sources under answers and ticket status after handover. Make controls readable on a narrow screen.
+Use sign-up and login views, chat view, My tickets view and Shop. Store new fictional customer accounts and customer orders in SQLite. Show concise streamed chat text; source metadata remains internal. Enter sends a message, Shift+Enter adds a newline, and Talk to a person cancels the active stream before requesting handover. Show product browsing, own order review, edits while placed, and staff cancellation requests. Real payment processing and staff-side cancellation are out of scope.
 
 ## 6. Test plan
 | Test name | Checks criterion | Test file |
 |---|---|---|
-| test_W1_acceptance | W1-a | Browser checklist in tasks.md |
-| test_W2_acceptance | W2-a | Browser checklist in tasks.md |
-| test_W3_acceptance | W3-a | Browser checklist in tasks.md |
-| test_W4_acceptance | W4-a | Browser checklist in tasks.md |
-| test_W5_acceptance | W5-a | Browser checklist in tasks.md |
-| test_W6_acceptance | W6-a | Browser checklist in tasks.md |
-| test_W7_acceptance | W7-a | Browser checklist in tasks.md |
-| test_W8_acceptance | W8-a | Browser checklist in tasks.md |
-| test_W7b_boundary | W7-b | Browser checklist in tasks.md |
-| test_W5b_ticket_fields | W5-b | Browser checklist in tasks.md |
-| test_W6b_handover_reason | W6-b | Browser checklist in tasks.md |
-| test_W8b_no_secrets | W8-b | Browser checklist in tasks.md |
-| test_W8c_backend_only | W8-c | Browser checklist in tasks.md |
+| `test_W1_login_page_and_failure_message_are_present` | W1-a | `tests/test_web_chat.py` |
+| `test_W2_to_W7_chat_controls_and_backend_endpoints_are_present` | W2, W4–W7 | `tests/test_web_chat.py` |
+| `test_W3_W4_W5_reply_hides_sources_and_keeps_public_ticket_fields` | W3, W4, W5 | `tests/test_web_chat.py` |
+| `test_W8_page_calls_backend_and_has_phone_layout_without_secrets` | W8 | `tests/test_web_chat.py` |
+| `test_signup_creates_persistent_account_that_can_log_in` | W9-a, W9-b | `tests/test_web_chat.py` |
+| `test_signup_rejects_duplicate_phone_and_invalid_fields` | W9-c | `tests/test_web_chat.py` |
+| `test_shop_places_edits_and_lists_only_customer_orders` | W12-a–W12-c, W12-e | `tests/test_web_chat.py` |
+| `test_shop_cancellation_creates_staff_request_without_changing_order_status` | W12-d | `tests/test_web_chat.py` |
+| `test_streamed_explicit_refund_uses_the_store_result` | W13-a | `tests/test_web_chat.py` |
+| W10 and W14 manual checks | W10-a, W10-b, W14-a | Browser checklist in tasks.md |
 
 ## 7. Risks
 - Check the acceptance criteria against the supplied brief before implementation.
@@ -52,3 +60,8 @@ Use a login view, chat view and My tickets view. Show typing while waiting, sour
 - Never put a key or token in the page or in browser storage that the page does not need.
 - A failed request must restore the Send button instead of leaving the chat stuck.
 - Record manual evidence only after running the relevant checks.
+- Disconnecting a browser stream must cancel the in-progress model operation before handover starts.
+- Order ownership and placed-only editing must be enforced by the backend, not only by the page.
+- The browser must not display the source names returned as internal retrieval metadata.
+- Keep new shop orders in the configured database and enforce owner checks on each read and mutation.
+- Cancellation follows the supplied policy: create a staff request and leave the order status unchanged until staff acts.

@@ -1,0 +1,90 @@
+:root {
+  color-scheme: light;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #17211c;
+  background: #f3f7f3;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --green: #176b45;
+  --green-dark: #105638;
+  --ink-muted: #65736a;
+  --border: #dce7de;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; min-height: 100vh; padding: 28px 16px; }
+button, input, textarea { font: inherit; }
+button { min-height: 44px; cursor: pointer; }
+button:disabled { cursor: wait; opacity: .65; }
+.app-shell { width: min(760px, 100%); margin: 0 auto; }
+.topbar { display: flex; align-items: center; gap: 12px; margin: 0 0 20px; }
+.brand-mark { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; color: white; background: var(--green); font-weight: 800; font-size: 23px; }
+h1, h2, p { margin-top: 0; }
+h1 { margin-bottom: 1px; font-size: 20px; }
+.topbar p, .chat-toolbar p { margin-bottom: 0; color: var(--ink-muted); font-size: 14px; }
+.panel { background: white; border: 1px solid var(--border); border-radius: 18px; box-shadow: 0 10px 34px #173a2510; }
+.login-panel { width: min(460px, 100%); margin: 56px auto; padding: 28px; }
+.login-panel h2, .chat-toolbar h2 { margin-bottom: 5px; font-size: 21px; }
+.login-panel > p { color: var(--ink-muted); line-height: 1.5; }
+.form-switch { margin: 16px 0 0; color: var(--ink-muted); text-align: center; }
+.text-button { min-height: auto; border: 0; padding: 4px; color: var(--green-dark); background: transparent; font-weight: 700; text-decoration: underline; }
+.success-message { margin: 14px 0 0; color: var(--green-dark); font-size: 14px; }
+form { display: grid; gap: 10px; }
+label { margin-top: 5px; font-size: 14px; font-weight: 650; }
+input, textarea { width: 100%; border: 1px solid #cbd9ce; border-radius: 10px; padding: 12px; background: #fff; color: inherit; }
+input:focus, textarea:focus, button:focus-visible { outline: 3px solid #79be9c; outline-offset: 2px; }
+.primary-button { border: 0; border-radius: 10px; padding: 0 18px; color: #fff; background: var(--green); font-weight: 700; }
+.primary-button:hover { background: var(--green-dark); }
+.quiet-button { border: 1px solid var(--border); border-radius: 10px; padding: 0 12px; color: var(--green-dark); background: #fff; font-weight: 650; }
+.quiet-button:hover { background: #f3f8f4; }
+.chat-panel, .tickets-panel { overflow: hidden; }
+.chat-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 20px; border-bottom: 1px solid var(--border); }
+.toolbar-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.messages { display: flex; flex-direction: column; gap: 14px; min-height: 260px; max-height: min(52vh, 520px); overflow-y: auto; padding: 20px; }
+.message { max-width: 86%; padding: 12px 14px; border-radius: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.message p { margin: 0; white-space: pre-wrap; }
+.message.customer { align-self: flex-end; color: white; background: var(--green); border-bottom-right-radius: 4px; }
+.message.assistant { align-self: flex-start; background: #f0f5f1; border-bottom-left-radius: 4px; }
+.ticket-notice { margin-top: 8px; font-weight: 700; color: var(--green-dark); }
+.typing-indicator { margin: 0; padding: 0 20px 12px; color: var(--ink-muted); font-size: 14px; }
+.composer { padding: 14px 20px 20px; border-top: 1px solid var(--border); }
+.composer textarea { resize: vertical; min-height: 56px; }
+.composer-actions { display: flex; justify-content: space-between; gap: 10px; }
+.error-message { margin: 8px 0; color: #a32525; font-size: 14px; }
+.tickets-panel { padding-bottom: 18px; }
+.shop-panel { padding-bottom: 18px; }
+.section-title, .cart-section { margin: 20px 20px 10px; }
+.product-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; padding: 0 20px; }
+.product-card { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; }
+.product-card h4, .shop-order-card h4 { margin: 0; font-size: 15px; }
+.product-card p { margin: 0 0 4px; color: var(--ink-muted); font-size: 13px; }
+.cart-section { padding: 14px; border: 1px solid var(--border); border-radius: 12px; }
+.cart-section h3 { margin: 0 0 8px; }
+.cart-line, .cart-total { margin: 5px 0; font-size: 14px; }
+.cart-total { font-weight: 700; }
+.shop-order-card { display: grid; gap: 12px; }
+.shop-order-lines { display: grid; gap: 8px; }
+.order-item-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 0; font-size: 13px; }
+.order-item-row input { width: 74px; padding: 8px; }
+.order-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.shop-notice { padding: 0 20px 8px; }
+.ticket-list { display: grid; gap: 12px; padding: 16px 20px; }
+.ticket-card { padding: 14px; border: 1px solid var(--border); border-radius: 12px; }
+.ticket-card h3 { margin: 0 0 7px; font-size: 16px; }
+.ticket-card p { margin: 5px 0; color: #39483e; line-height: 1.45; overflow-wrap: anywhere; }
+.empty-state { padding: 22px 20px; color: var(--ink-muted); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+[hidden] { display: none !important; }
+
+@media (max-width: 600px) {
+  body { padding: 14px 10px; }
+  .login-panel { margin: 30px auto; padding: 20px; }
+  .chat-toolbar { align-items: flex-start; flex-direction: column; padding: 16px; }
+  .toolbar-actions { justify-content: flex-start; width: 100%; }
+  .toolbar-actions button { flex: 1 1 auto; }
+  .messages { min-height: 220px; max-height: 48vh; padding: 14px; }
+  .message { max-width: 94%; }
+  .composer { padding: 12px 14px 16px; }
+  .composer-actions { align-items: stretch; flex-direction: column-reverse; }
+  .composer-actions button { width: 100%; }
+}

@@ -39,6 +39,61 @@ _AI_TICKET_REASONS = {"not_found", "asked_for_human", "safety", "legal"}
 _REFUND_TICKET_THRESHOLD = 1000
 
 
+def _request_customer_refund(store, desk, model, log_path, customer_id, customer, order_id, sku, reason):
+    """Apply the store's refund result for one order owned by the signed-in customer."""
+    order = store.get_order(order_id)
+    if order is None or order["order_id"] not in set(customer.get("order_ids", [])):
+        result = store.check_refund(_UNKNOWN_ORDER_ID, sku, reason)
+        return {"result": "refused", "message": result["message"]}
+    check = store.check_refund(order_id, sku, reason)
+    if not check["eligible"]:
+        return {"result": "refused", "message": check["message"]}
+    amount = check["amount"]
+    if amount <= _REFUND_TICKET_THRESHOLD:
+        paid = store.issue_refund(order_id, sku, reason)
+        if not paid.get("ok"):
+            return {"result": "refused", "message": paid.get("error", "Refund refused.")}
+        log_event(log_path, "refund_paid", customer_id=customer_id,
+                  refund_id=paid["refund_id"], amount=paid["amount"])
+        return {"result": "paid", "refund_id": paid["refund_id"], "amount": paid["amount"]}
+    triage = _triage_fields(f"{order_id} {sku} {reason}", model)
+    ticket = desk.create(
+        customer_id=customer_id, reason="refund_review",
+        summary=f"Refund review for {order_id} {sku}"[:200],
+        category=triage.get("category", "refund"),
+        priority=triage.get("priority", "high"),
+        order_id=order["order_id"], refund={"sku": sku, "amount": amount, "refund_reason": reason},
+    )
+    if not ticket.get("ok"):
+        return {"result": "refused", "message": ticket.get("error", "Ticket failed.")}
+    log_event(log_path, "refund_ticket", customer_id=customer_id,
+              ticket_id=ticket["ticket_id"], amount=amount)
+    return {"result": "ticket", "ticket_id": ticket["ticket_id"],
+            "status": ticket["status"], "amount": amount}
+
+
+def try_direct_refund(store, desk, model, log_path, customers, customer_id, message):
+    """Handle explicit order/SKU refund requests with the deterministic store rules."""
+    order_match = re.search(r"\bQB\s*-?\s*(\d{4})\b", message, re.IGNORECASE)
+    sku_match = re.search(r"\b([A-Z]-\d{3})\b", message, re.IGNORECASE)
+    if not order_match or not sku_match or not re.search(r"\brefund\b", message, re.IGNORECASE):
+        return None
+    reason_match = re.search(
+        r"\b(damaged|wrong\s+item|missing|expired|not\s+working|changed\s+mind)\b",
+        message, re.IGNORECASE,
+    )
+    if reason_match is None:
+        return None
+    reason = re.sub(r"[\s-]+", "_", reason_match.group(1).casefold())
+    order_id = f"QB-{order_match.group(1)}"
+    sku = sku_match.group(1).upper()
+    result = _request_customer_refund(
+        store, desk, model, log_path, customer_id,
+        customers.get(customer_id, {}), order_id, sku, reason,
+    )
+    return {"result": result, "order_id": order_id, "sku": sku, "reason": reason}
+
+
 @dataclass
 class CustomerContext:
     """The logged-in customer for one agent run."""
@@ -270,68 +325,14 @@ def build_customer_agent(
         order_id: str, sku: str, reason: str, runtime: ToolRuntime[CustomerContext]
     ) -> str:
         """Request a refund for an item in this customer's own order."""
-
-        def operation():
-            order = store.get_order(order_id)
-            if order is None or order["order_id"] not in customer_order_ids(
-                runtime.context.customer_id
-            ):
-                refusal = store.check_refund(_UNKNOWN_ORDER_ID, sku, reason)
-                return {"result": "refused", "message": refusal["message"]}
-
-            check = store.check_refund(order_id, sku, reason)
-            if not check["eligible"]:
-                return {"result": "refused", "message": check["message"]}
-
-            amount = check["amount"]
-            if amount <= _REFUND_TICKET_THRESHOLD:
-                paid = store.issue_refund(order_id, sku, reason)
-                if not paid.get("ok"):
-                    return {"result": "refused", "message": paid.get("error", "Refund refused.")}
-                log_event(
-                    log_path,
-                    "refund_paid",
-                    customer_id=runtime.context.customer_id,
-                    refund_id=paid["refund_id"],
-                    amount=paid["amount"],
-                )
-                return {
-                    "result": "paid",
-                    "refund_id": paid["refund_id"],
-                    "amount": paid["amount"],
-                }
-
-            triage = _triage_fields(f"{order_id} {sku} {reason}", model)
-            ticket = desk.create(
-                customer_id=runtime.context.customer_id,
-                reason="refund_review",
-                summary=f"Refund review for {order_id} {sku}"[:200],
-                category=triage.get("category", "refund"),
-                priority=triage.get("priority"),
-                order_id=order["order_id"],
-                refund={"sku": sku, "amount": amount, "refund_reason": reason},
-            )
-            if not ticket.get("ok"):
-                return {"result": "refused", "message": ticket.get("error", "Ticket failed.")}
-            log_event(
-                log_path,
-                "refund_ticket",
-                customer_id=runtime.context.customer_id,
-                ticket_id=ticket["ticket_id"],
-                amount=amount,
-            )
-            return {
-                "result": "ticket",
-                "ticket_id": ticket["ticket_id"],
-                "status": ticket["status"],
-                "amount": amount,
-            }
-
         return run_tool(
             runtime,
             "request_refund",
             {"order_id": order_id, "sku": sku, "reason": reason},
-            operation,
+            lambda: _request_customer_refund(
+                store, desk, model, log_path, runtime.context.customer_id,
+                customers.get(runtime.context.customer_id, {}), order_id, sku, reason,
+            ),
         )
 
     @tool
@@ -386,9 +387,12 @@ def build_customer_agent(
 
     instructions = (
         "You are QuickBasket's customer assistant on the website. "
-        "Answer help questions only from search_help results and name the source, "
-        "for example 'From: Refund policy'. If search_help says the answer was not found, "
+        "Answer help questions only from search_help results, but never name or cite a source. "
+        "Keep normal answers concise, usually one or two sentences. If search_help says the answer was not found, "
         "say so and offer a support ticket; never guess a policy. "
+        "For every refund question or request, call check_refund or request_refund and follow its exact result. "
+        "Never decide refund eligibility from generic policy text; use the order status, item, reason and time-window result returned by the store tool. "
+        "When request_refund returns paid, tell the customer the actual amount and refund ID. "
         "Get every order fact from tools, never from the message or memory. "
         "Reply in the customer's language: English, Urdu or Roman Urdu. "
         "Talk only about QuickBasket and never about other customers. "

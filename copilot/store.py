@@ -28,6 +28,7 @@ class Store:
         with (Path(data_dir) / "orders.json").open(encoding="utf-8") as orders_file:
             orders = json.load(orders_file)
         self._orders = {order["order_id"]: order for order in orders}
+        self._shop_order_owners: dict[str, str] = {}
         with (Path(data_dir) / "products.json").open(encoding="utf-8") as products_file:
             self._products = json.load(products_file)
         self._db: sqlite3.Connection | None = None
@@ -35,6 +36,7 @@ class Store:
             self._refunds: list[dict] = []
             self._refunded_lines: set[tuple[str, str]] = set()
             self._tickets: list[dict] = []
+            self._shop_orders: dict[str, dict] = {}
         else:
             self._db = self._open_database(db_path)
             self._refunds = [
@@ -54,6 +56,17 @@ class Store:
                     "FROM store_tickets ORDER BY ticket_id"
                 )
             ]
+            self._db.execute(
+                "CREATE TABLE IF NOT EXISTS shop_orders ("
+                "order_id TEXT PRIMARY KEY, customer_id TEXT NOT NULL, order_json TEXT NOT NULL)"
+            )
+            self._db.commit()
+            self._shop_orders = {}
+            for order_id, customer_id, order_json in self._db.execute(
+                "SELECT order_id, customer_id, order_json FROM shop_orders"
+            ):
+                self._shop_orders[order_id] = json.loads(order_json)
+                self._shop_order_owners[order_id] = customer_id
 
     @staticmethod
     def _open_database(db_path: str | Path) -> sqlite3.Connection:
@@ -79,7 +92,7 @@ class Store:
     def get_order(self, order_id: str) -> dict | None:
         """Return one order with product details and private fields masked."""
         normalized_id = normalize_order_id(order_id)
-        order = self._orders.get(normalized_id)
+        order = self._shop_orders.get(normalized_id, self._orders.get(normalized_id))
         if order is None:
             return None
         products = {product["sku"].upper(): product for product in self._products}
@@ -110,6 +123,113 @@ class Store:
             "total": order["total"],
         }
 
+    def list_products(self) -> list[dict]:
+        """Return the full public product catalogue for the shop page."""
+        return [
+            {key: product[key] for key in ("sku", "name", "category", "price", "in_stock")}
+            for product in self._products
+        ]
+
+    def owns_order(self, customer_id: str, order_id: str, known_order_ids=()) -> bool:
+        """Check the owner of a created order or a supplied fictional account order."""
+        normalized_id = normalize_order_id(order_id)
+        return normalized_id is not None and (
+            normalized_id in known_order_ids
+            or self._shop_order_owners.get(normalized_id) == customer_id
+        )
+
+    def customer_order_ids(self, customer_id: str) -> list[str]:
+        """Return persisted shop order IDs belonging to one customer."""
+        return [
+            order_id for order_id, owner in self._shop_order_owners.items()
+            if owner == customer_id
+        ]
+
+    def _save_shop_order(self, customer_id: str, order: dict) -> None:
+        order_id = order["order_id"]
+        self._shop_orders[order_id] = order
+        self._shop_order_owners[order_id] = customer_id
+        if self._db is not None:
+            self._db.execute(
+                "INSERT INTO shop_orders(order_id, customer_id, order_json) VALUES (?, ?, ?) "
+                "ON CONFLICT(order_id) DO UPDATE SET customer_id=excluded.customer_id, "
+                "order_json=excluded.order_json",
+                (order_id, customer_id, json.dumps(order, ensure_ascii=False)),
+            )
+            self._db.commit()
+
+    def create_customer_order(
+        self, customer_id: str, customer: dict, items: list[dict]
+    ) -> dict:
+        """Create an order from available catalogue items and persist it when configured."""
+        item_rows = self._validated_order_items(items)
+        if isinstance(item_rows, str):
+            return {"ok": False, "error": item_rows}
+        numeric_ids = [int(match.group(1)) for key in (*self._orders, *self._shop_orders)
+                       if (match := re.fullmatch(r"QB-(\d{4})", key))]
+        order_id = f"QB-{max(numeric_ids, default=1000) + 1:04d}"
+        subtotal = sum(line["qty"] * line["price"] for line in item_rows)
+        order = {
+            "order_id": order_id,
+            "customer_name": customer["name"],
+            "phone": customer["phone"],
+            "area": customer["area"],
+            "note": "",
+            "status": "placed",
+            "placed_on": self.today,
+            "delivered_on": None,
+            "items": item_rows,
+            "delivery_fee": 0 if subtotal >= 5000 else 150,
+            "total": subtotal + (0 if subtotal >= 5000 else 150),
+        }
+        self._save_shop_order(customer_id, order)
+        return {"ok": True, "order_id": order_id}
+
+    def _validated_order_items(self, items: list[dict]) -> list[dict] | str:
+        if not items:
+            return "Add at least one product to the order."
+        if len(items) > 20:
+            return "An order can contain at most 20 product lines."
+        products = {product["sku"].upper(): product for product in self._products}
+        result = []
+        seen = set()
+        for line in items:
+            sku = str(line.get("sku", "")).strip().upper()
+            qty = line.get("qty")
+            product = products.get(sku)
+            if product is None or sku in seen:
+                return "Choose valid, unique products from the catalogue."
+            if not isinstance(qty, int) or not 1 <= qty <= 20:
+                return "Each product quantity must be between 1 and 20."
+            if not product["in_stock"]:
+                return f"{sku} is currently out of stock."
+            seen.add(sku)
+            result.append({"sku": sku, "qty": qty, "price": product["price"]})
+        return result
+
+    def edit_customer_order(
+        self, customer_id: str, order_id: str, items: list[dict], known_order_ids=()
+    ) -> dict:
+        """Replace item quantities on a customer's placed order, rechecking the status."""
+        normalized_id = normalize_order_id(order_id)
+        if normalized_id is None or not self.owns_order(customer_id, normalized_id, known_order_ids):
+            return {"ok": False, "status": 404, "error": "Order not found."}
+        raw = self._shop_orders.get(normalized_id, self._orders.get(normalized_id))
+        if raw is None:
+            return {"ok": False, "status": 404, "error": "Order not found."}
+        if raw["status"] != "placed":
+            return {"ok": False, "status": 409, "error": "Only placed orders can be edited."}
+        item_rows = self._validated_order_items(items)
+        if isinstance(item_rows, str):
+            return {"ok": False, "status": 422, "error": item_rows}
+        raw = dict(raw)
+        raw["items"] = item_rows
+        subtotal = sum(line["qty"] * line["price"] for line in item_rows)
+        raw["delivery_fee"] = 0 if subtotal >= 5000 else 150
+        raw["total"] = subtotal + raw["delivery_fee"]
+        self._save_shop_order(customer_id, raw)
+        return {"ok": True, "order_id": normalized_id}
+
     def find_products(self, query: str) -> list[dict]:
         """Find up to five products by name or SKU."""
         search = query.strip().casefold()
@@ -131,7 +251,7 @@ class Store:
             return {"eligible": False, "amount": 0, "message": message}
 
         normalized_id = normalize_order_id(order_id)
-        order = self._orders.get(normalized_id)
+        order = self._shop_orders.get(normalized_id, self._orders.get(normalized_id))
         if order is None or order["status"] != "delivered":
             return refused("Only delivered orders can be refunded.")
 

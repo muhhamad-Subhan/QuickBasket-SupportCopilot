@@ -52,7 +52,8 @@ Use sign-up and login views, chat view, My tickets view and Shop. Store new fict
 | `test_shop_places_edits_and_lists_only_customer_orders` | W12-a–W12-c, W12-e | `tests/test_web_chat.py` |
 | `test_shop_cancellation_creates_staff_request_without_changing_order_status` | W12-d | `tests/test_web_chat.py` |
 | `test_streamed_explicit_refund_uses_the_store_result` | W13-a | `tests/test_web_chat.py` |
-| W10 and W14 manual checks | W10-a, W10-b, W14-a | Browser checklist in tasks.md |
+| `test_stream_delivers_reply_and_enter_or_talk_controls_are_wired` | W10-a, W10-b, W14 implementation wiring | `tests/test_web_chat.py` |
+| W14 interruption timing | W14-a | Browser checklist in tasks.md |
 
 ## 7. Risks
 - Check the acceptance criteria against the supplied brief before implementation.

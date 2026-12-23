@@ -38,9 +38,24 @@ def test_W2_to_W7_chat_controls_and_backend_endpoints_are_present(tmp_path):
     assert client.get('/static/style.css').status_code == 200
     for label in ('Send', 'Talk to a person', 'My tickets', 'New chat', 'Log out'):
         assert label in page
-    for route in ('/api/login', '/api/chat', '/api/tickets', '/api/logout'):
+    for route in ('/api/login', '/api/chat/stream', '/api/tickets', '/api/logout'):
         assert route in script
     assert 'disabled' in script and 'typing' in script.casefold()
+
+
+def test_stream_delivers_reply_and_enter_or_talk_controls_are_wired(tmp_path):
+    client = make_client(tmp_path, responses=['A short answer.'])
+    token = client.post('/api/login', json={'customer_id': 'C-101', 'last4': '4567'}).json()['token']
+    response = client.post('/api/chat/stream', headers={'Authorization': f'Bearer {token}'}, json={
+        'chat_id': 'stream-test', 'message': 'hello',
+    })
+    assert response.status_code == 200
+    assert '"type": "delta"' in response.text
+    assert '"type": "done"' in response.text
+    assert 'A short answer.' in response.text
+    script = client.get('/static/app.js').text
+    assert "event.key === 'Enter' && !event.shiftKey" in script
+    assert 'activeStream.abort()' in script and 'await activeSend' in script
 
 
 def test_W3_W4_W5_reply_hides_sources_and_keeps_public_ticket_fields(tmp_path):
@@ -57,7 +72,7 @@ def test_W8_page_calls_backend_and_has_phone_layout_without_secrets(tmp_path):
     assert 'http://' not in page and 'https://' not in page
     assert 'fetch(' in script and 'http://' not in script and 'https://' not in script
     assert 'GOOGLE_API_KEY' not in page + script
-    assert '@media' in css
+    assert '@media' in css and 'max-width: 600px' in css
 
 
 def test_signup_creates_persistent_account_that_can_log_in(tmp_path):

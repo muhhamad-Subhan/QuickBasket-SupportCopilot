@@ -400,7 +400,6 @@ def create_app(
                         _reply_text, _turn_messages,
                     )
                     from copilot.customer_replies import visible_text
-                    from langchain_core.messages import AIMessageChunk
 
                     token = _CURRENT_CUSTOMER_ID.set(customer_id)
                     final_state = None
@@ -414,7 +413,9 @@ def create_app(
                         async for mode, chunk in stream:
                             if mode == "messages":
                                 message, _metadata = chunk
-                                if isinstance(message, AIMessageChunk) and not message.tool_call_chunks:
+                                if (hasattr(message, "content")
+                                        and not getattr(message, "tool_call_chunks", None)
+                                        and not getattr(message, "tool_calls", None)):
                                     delta = visible_text(message.content)
                                     if delta:
                                         response_text += delta

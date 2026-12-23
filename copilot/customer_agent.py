@@ -193,8 +193,18 @@ def build_customer_agent(
 
     @tool
     def search_help(query: str, runtime: ToolRuntime[CustomerContext]) -> str:
-        """Search QuickBasket help pages for delivery, refund, payment and other policy answers."""
-        return run_tool(runtime, "search_help", {"query": query}, lambda: search.search(query))
+        """Search help using the customer's full question, preserving its wording for retrieval."""
+        customer_question = next(
+            (message.content for message in reversed(runtime.state.get('messages', []))
+             if isinstance(message, HumanMessage) and isinstance(message.content, str)),
+            query,
+        )
+        return run_tool(
+            runtime,
+            "search_help",
+            {"query": customer_question},
+            lambda: search.search(customer_question),
+        )
 
     @tool
     def get_my_orders(runtime: ToolRuntime[CustomerContext]) -> str:

@@ -40,6 +40,26 @@ def tool_messages(model, name):
     return list(found.values())
 
 
+def test_A5d_agent_requests_roman_urdu(tmp_path):
+    agent, model = make_agent(
+        ['Refund 3 se 5 working days mein milta hai.'],
+        log_path=tmp_path / 'copilot.jsonl',
+    )
+    reply = chat_once(agent, 'C-101', 'roman-urdu', 'Refund kitne din mein milta hai?')
+    assert reply['reply'] == 'Refund 3 se 5 working days mein milta hai.'
+    assert any('Roman Urdu' in str(message.content) for message in model.received_messages[0])
+
+
+def test_A4_find_products_returns_store_results(tmp_path):
+    agent, model = make_agent(
+        [{'tool': 'find_products', 'args': {'query': 'milk'}}, 'Here are the matching products.'],
+        log_path=tmp_path / 'copilot.jsonl',
+    )
+    chat_once(agent, 'C-101', 'products', 'Do you have milk?')
+    products = json.loads(tool_messages(model, 'find_products')[0].content)
+    assert isinstance(products, list) and products
+
+
 def test_A1_check_login():
     assert check_login(CUSTOMERS, "C-101", "4567") is True
     assert check_login(CUSTOMERS, "C-101", "0000") is False
@@ -145,6 +165,24 @@ def test_A9_reply_shape_and_sources(tmp_path):
         "sources": ["Payment methods › Cards"],
         "ticket": None,
     }
+
+
+def test_A5_search_uses_full_customer_question(tmp_path):
+    search = FakeHelpSearch(results=[{
+        'text': 'Debit and credit cards are accepted.',
+        'source': 'Payment methods › Cards',
+        'file': '06-payment-methods.md',
+        'score': 0.71,
+    }])
+    agent, model = make_agent(
+        [{'tool': 'search_help', 'args': {'query': 'payment methods'}},
+         'Cards are accepted. From: Payment methods.'],
+        search=search,
+        log_path=tmp_path / 'copilot.jsonl',
+    )
+    reply = chat_once(agent, 'C-101', 'card', 'Can I pay with card?')
+    assert search.queries == ['Can I pay with card?']
+    assert reply['sources'] == ['Payment methods › Cards']
 
 
 def test_A9_ticket_comes_from_tool_result(tmp_path):

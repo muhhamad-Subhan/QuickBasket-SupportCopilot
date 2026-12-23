@@ -36,3 +36,16 @@ def test_A11_unavailable_help_offers_ticket():
 def test_A9_response_and_text_blocks():
     assert visible_text([{'text': 'Hello'}, {'content': ' there'}]) == 'Hello there'
     assert chat_response('Hello', ticket={'ticket_id': 'T-0001', 'status': 'open'})['ticket']['status'] == 'open'
+
+
+def test_A5d_roman_urdu_question_requests_roman_urdu_answer():
+    search = HelpResults({'found': True, 'results': [
+        {'source': 'Refund policy › Refund timing', 'text': 'Refunds take 3 to 5 working days.'}
+    ]})
+    model = FakeChatModel(['Refund 3 se 5 working days mein milta hai.'])
+    reply = answer_help_question('Refund kitne din mein milta hai?', search, model)
+
+    assert reply['reply'] == 'Refund 3 se 5 working days mein milta hai.'
+    assert reply['sources'] == ['Refund policy › Refund timing']
+    assert 'Roman Urdu' in model.received_messages[0][0].content
+    assert 'Refund kitne din mein milta hai?' in model.received_messages[0][1].content

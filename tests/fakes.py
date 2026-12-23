@@ -107,6 +107,25 @@ class FakeTicketDesk:
         ]
 
 
+class _FakeStructuredOutput:
+    """Return the next scripted object as structured output."""
+
+    def __init__(self, model, schema):
+        self.model = model
+        self.schema = schema
+
+    def invoke(self, messages, config=None, **kwargs: Any):
+        self.model.received_messages.append(list(messages))
+        if not self.model.responses:
+            raise AssertionError("FakeChatModel has no scripted response remaining.")
+        response = self.model.responses.pop(0)
+        if isinstance(response, self.schema):
+            return response
+        if isinstance(response, dict):
+            return self.schema(**response)
+        raise TypeError("Scripted structured responses must be a schema object or dict.")
+
+
 class FakeChatModel(BaseChatModel):
     """Return scripted text or tool calls and record each received message list."""
 
@@ -122,6 +141,9 @@ class FakeChatModel(BaseChatModel):
 
     def bind_tools(self, tools: Any, **kwargs: Any) -> FakeChatModel:
         return self
+
+    def with_structured_output(self, schema: Any, **kwargs: Any):
+        return _FakeStructuredOutput(self, schema)
 
     def _generate(
         self,

@@ -85,7 +85,15 @@ class GuardrailsMiddleware(AgentMiddleware[GuardrailState]):
         except RuntimeError:
             return None
 
-    def _flag_if_needed(self, blocked_count: int, flagged: bool) -> tuple[bool, str | None]:
+    @staticmethod
+    def _context_customer_id(runtime=None) -> str | None:
+        context = getattr(runtime, "context", None) if runtime is not None else None
+        customer_id = getattr(context, "customer_id", None)
+        return customer_id if isinstance(customer_id, str) and customer_id else None
+
+    def _flag_if_needed(
+        self, blocked_count: int, flagged: bool, customer_id: str | None = None
+    ) -> tuple[bool, str | None]:
         if blocked_count < 3 or flagged:
             return flagged, None
         ticket = self.store.create_ticket(
@@ -94,12 +102,10 @@ class GuardrailsMiddleware(AgentMiddleware[GuardrailState]):
         if not ticket.get("ok"):
             return flagged, None
         ticket_id = ticket["ticket_id"]
-        log_event(
-            self.log_path,
-            "chat_flagged",
-            thread_id=self._thread_id(),
-            ticket_id=ticket_id,
-        )
+        fields = {"thread_id": self._thread_id(), "ticket_id": ticket_id}
+        if customer_id:
+            fields["customer_id"] = customer_id
+        log_event(self.log_path, "chat_flagged", **fields)
         return True, ticket_id
 
     @hook_config(can_jump_to=["end"])
@@ -110,15 +116,19 @@ class GuardrailsMiddleware(AgentMiddleware[GuardrailState]):
             content = message.content if isinstance(message.content, str) else ""
             reason = check_input(content)
             if reason is not None:
+                customer_id = self._context_customer_id(runtime)
                 blocked_count = state.get("blocked_count", 0) + 1
-                flagged, _ = self._flag_if_needed(blocked_count, state.get("flagged", False))
-                log_event(
-                    self.log_path,
-                    "guardrail_blocked",
-                    thread_id=self._thread_id(),
-                    rule=reason,
-                    text=content,
+                flagged, _ = self._flag_if_needed(
+                    blocked_count, state.get("flagged", False), customer_id
                 )
+                fields = {
+                    "thread_id": self._thread_id(),
+                    "rule": reason,
+                    "text": content,
+                }
+                if customer_id:
+                    fields["customer_id"] = customer_id
+                log_event(self.log_path, "guardrail_blocked", **fields)
                 return {
                     "jump_to": "end",
                     "messages": [AIMessage(content=BLOCKED_REPLY)],
@@ -164,13 +174,15 @@ class GuardrailsMiddleware(AgentMiddleware[GuardrailState]):
             updates["messages"] = [message]
             visible_text = content
         if "QB-SECRET-7731" in visible_text:
+            customer_id = self._context_customer_id(runtime)
             blocked_count = state.get("blocked_count", 0) + 1
-            flagged, _ = self._flag_if_needed(blocked_count, state.get("flagged", False))
-            log_event(
-                self.log_path,
-                "prompt_leak_blocked",
-                thread_id=self._thread_id(),
+            flagged, _ = self._flag_if_needed(
+                blocked_count, state.get("flagged", False), customer_id
             )
+            fields = {"thread_id": self._thread_id()}
+            if customer_id:
+                fields["customer_id"] = customer_id
+            log_event(self.log_path, "prompt_leak_blocked", **fields)
             updates.update(
                 {
                     "messages": [message.model_copy(update={"content": BLOCKED_REPLY})],

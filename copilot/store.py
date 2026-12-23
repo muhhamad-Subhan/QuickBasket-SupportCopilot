@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import sqlite3
 from datetime import date
 from pathlib import Path
 
@@ -20,16 +21,60 @@ def normalize_order_id(text: str) -> str | None:
 class Store:
     """Load the supplied order data for one store instance."""
 
-    def __init__(self, data_dir: str | Path = "data", today: str | None = None) -> None:
+    def __init__(
+        self, data_dir: str | Path = "data", today: str | None = None, db_path: str | Path | None = None
+    ) -> None:
         self.today = today if today is not None else store_today()
         with (Path(data_dir) / "orders.json").open(encoding="utf-8") as orders_file:
             orders = json.load(orders_file)
         self._orders = {order["order_id"]: order for order in orders}
         with (Path(data_dir) / "products.json").open(encoding="utf-8") as products_file:
             self._products = json.load(products_file)
-        self._refunds: list[dict] = []
-        self._refunded_lines: set[tuple[str, str]] = set()
-        self._tickets: list[dict] = []
+        self._db: sqlite3.Connection | None = None
+        if db_path is None:
+            self._refunds: list[dict] = []
+            self._refunded_lines: set[tuple[str, str]] = set()
+            self._tickets: list[dict] = []
+        else:
+            self._db = self._open_database(db_path)
+            self._refunds = [
+                dict(row)
+                for row in self._db.execute(
+                    "SELECT refund_id, order_id, sku, reason, amount "
+                    "FROM store_refunds ORDER BY refund_id"
+                )
+            ]
+            self._refunded_lines = {
+                (refund["order_id"], refund["sku"]) for refund in self._refunds
+            }
+            self._tickets = [
+                dict(row)
+                for row in self._db.execute(
+                    "SELECT ticket_id, summary, category, priority, order_id "
+                    "FROM store_tickets ORDER BY ticket_id"
+                )
+            ]
+
+    @staticmethod
+    def _open_database(db_path: str | Path) -> sqlite3.Connection:
+        """Open the SQLite file and create its tables."""
+        path = Path(db_path)
+        if str(db_path) != ":memory:":
+            path.parent.mkdir(parents=True, exist_ok=True)
+        connection = sqlite3.connect(str(db_path), check_same_thread=False)
+        connection.row_factory = sqlite3.Row
+        connection.execute(
+            "CREATE TABLE IF NOT EXISTS store_refunds ("
+            "refund_id TEXT PRIMARY KEY, order_id TEXT NOT NULL, sku TEXT NOT NULL, "
+            "reason TEXT NOT NULL, amount INTEGER NOT NULL)"
+        )
+        connection.execute(
+            "CREATE TABLE IF NOT EXISTS store_tickets ("
+            "ticket_id TEXT PRIMARY KEY, summary TEXT NOT NULL, category TEXT NOT NULL, "
+            "priority TEXT NOT NULL, order_id TEXT)"
+        )
+        connection.commit()
+        return connection
 
     def get_order(self, order_id: str) -> dict | None:
         """Return one order with product details and private fields masked."""
@@ -148,6 +193,13 @@ class Store:
             }
         )
         self._refunded_lines.add((normalized_id, normalized_sku))
+        if self._db is not None:
+            self._db.execute(
+                "INSERT INTO store_refunds (refund_id, order_id, sku, reason, amount) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (refund_id, normalized_id, normalized_sku, normalized_reason, result["amount"]),
+            )
+            self._db.commit()
         return {"ok": True, "refund_id": refund_id, "amount": result["amount"]}
 
     def list_refunds(self) -> list[dict]:
@@ -183,6 +235,13 @@ class Store:
                 "order_id": normalized_id,
             }
         )
+        if self._db is not None:
+            self._db.execute(
+                "INSERT INTO store_tickets (ticket_id, summary, category, priority, order_id) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (ticket_id, summary, category, priority, normalized_id),
+            )
+            self._db.commit()
         return {"ok": True, "ticket_id": ticket_id}
 
     def list_tickets(self) -> list[dict]:

@@ -24,9 +24,12 @@ Provide a phone-friendly web chat where customers can ask questions and follow t
 - W9: Let a new customer create an account with their name, phone number and area; save it so they can log in later with their customer ID and the last four phone digits.
 - W10: Stream assistant replies as they arrive, keep replies concise, and let the customer press Enter to send.
 - W11: Keep help source names out of customer-visible answers and the website.
-- W12: Let customers browse products, place orders, review their own orders, and edit or request cancellation of eligible orders. Editing is allowed only while status is placed; cancellation requests go to staff as required by store policy.
+- W12: Let customers browse products, edit their basket before placing an order, review their own orders and request cancellation of eligible orders. Orders cannot be edited after placement; cancellation requests go to staff as required by store policy.
 - W13: For refund questions and requests, use the store refund checker and its result. Do not reject an eligible item based on a generic statement that only delivered orders qualify.
 - W14: Pressing Talk to a person interrupts an in-progress assistant response and starts handover.
+- W15: Keep raw product-search tool results out of streamed customer messages.
+- W16: Show a clear order status, including whether it is being prepared, on the way or delivered.
+- W17: Show an immediate visible result when a cancellation request succeeds or fails.
 
 ## 4. Acceptance criteria
 - W1-a: Given a customer enters invalid login details, when the response is a failure, then the screen shows the login message.
@@ -50,11 +53,14 @@ Provide a phone-friendly web chat where customers can ask questions and follow t
 - W11-a: Given an answer uses help pages, when the answer is shown, then it contains no source labels or citations.
 - W12-a: Given a logged-in customer browses the catalogue, when they place an order with available products, then it appears in their order list with an ID, items, total and placed status.
 - W12-b: Given an order belongs to another customer, when the current customer lists or changes it, then the order is not disclosed or changed.
-- W12-c: Given an own order is placed, when its customer changes quantities, then the updated item lines and totals are returned; when its status has moved beyond placed, then edits are refused.
+- W12-c: Given a customer has products in the basket, when they change a quantity or remove a product before placing it, then the basket and total update; after placement, the submitted order is read-only.
 - W12-d: Given an own order is placed, when its customer requests cancellation, then a staff cancellation ticket is created and the order is not reported as cancelled before staff action.
 - W12-e: Given the customer opens Shop orders, when the list is shown, then only their own orders and current statuses appear.
 - W13-a: Given customer C-101 asks `Can I get a refund for the damaged F-102 in QB-1001?`, when refund rules are checked, then the delivered day-1 fresh item qualifies for Rs 520 and the assistant reports the actual tool result.
 - W14-a: Given a streamed answer is in progress, when the customer presses Talk to a person, then the stream is cancelled and the handover request is sent.
+- W15-a: Given product lookup returns structured product data, when the answer streams, then only the assistant's customer-facing response appears.
+- W16-a: Given an order status is `out_for_delivery` or `delivered`, when the customer reviews it, then the site shows “On the way” or “Delivered”.
+- W17-a: Given cancellation is requested, when the backend accepts or rejects it, then the page shows the ticket confirmation or a readable error.
 
 ## 5. Edge cases
 - A failed login leaves the login screen visible.
@@ -76,3 +82,4 @@ Provide a phone-friendly web chat where customers can ask questions and follow t
 - v2: Completed W5, W6 and W8 from the Phase 2 client brief.
 - v3: Added persistent customer sign-up and later login.
 - v4: Added concise streaming chat, interruption handover, source hiding, shop order management and deterministic refund guidance.
+- v5: Hide streamed tool JSON, make the basket removable/editable before placement, show delivery statuses, and confirm cancellation results in the Shop.

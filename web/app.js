@@ -285,9 +285,34 @@
     for (const [sku, qty] of cart) {
       const product = products.find((entry) => entry.sku === sku);
       if (!product) continue;
-      const line = document.createElement('p');
+      const line = document.createElement('div');
       line.className = 'cart-line';
-      line.textContent = `${product.name} × ${qty} · Rs ${product.price * qty}`;
+      const detail = document.createElement('span');
+      detail.textContent = `${product.name} · Rs ${product.price * qty}`;
+      const quantity = document.createElement('input');
+      quantity.type = 'number';
+      quantity.min = '0';
+      quantity.max = '20';
+      quantity.value = String(qty);
+      quantity.setAttribute('aria-label', `Quantity of ${product.name}`);
+      quantity.addEventListener('change', () => {
+        const next = Math.min(20, Math.max(0, Number(quantity.value) || 0));
+        if (next === 0) cart.delete(sku);
+        else cart.set(sku, next);
+        renderProducts(products);
+        renderCart(products);
+      });
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'text-button remove-item';
+      remove.textContent = 'Remove';
+      remove.setAttribute('aria-label', `Remove ${product.name} from basket`);
+      remove.addEventListener('click', () => {
+        cart.delete(sku);
+        renderProducts(products);
+        renderCart(products);
+      });
+      line.append(detail, quantity, remove);
       list.append(line);
       total += product.price * qty;
     }
@@ -320,9 +345,9 @@
       add.type = 'button';
       add.className = 'quiet-button';
       add.textContent = cart.has(product.sku) ? `Add one (${cart.get(product.sku)})` : 'Add to basket';
-      add.disabled = !product.in_stock;
+      add.disabled = !product.in_stock || (cart.get(product.sku) || 0) >= 20;
       add.addEventListener('click', () => {
-        cart.set(product.sku, (cart.get(product.sku) || 0) + 1);
+        cart.set(product.sku, Math.min(20, (cart.get(product.sku) || 0) + 1));
         renderProducts(products);
         renderCart(products);
       });
@@ -332,7 +357,7 @@
     renderCart(products);
   }
 
-  function renderShopOrders(orders, products) {
+  function renderShopOrders(orders) {
     const list = byId('shop-order-list');
     list.replaceChildren();
     if (!orders.length) {
@@ -346,67 +371,54 @@
       const card = document.createElement('article');
       card.className = 'ticket-card shop-order-card';
       const heading = document.createElement('h4');
-      heading.textContent = `${order.order_id} · ${order.status} · Rs ${order.total}`;
+      const statusLabels = {
+        placed: 'Order received', packed: 'Being packed', out_for_delivery: 'On the way',
+        delivered: 'Delivered', cancelled: 'Cancelled',
+      };
+      heading.textContent = `${order.order_id} · ${statusLabels[order.status] || order.status} · Rs ${order.total}`;
+      heading.className = 'order-heading';
       card.append(heading);
       const lines = document.createElement('div');
       lines.className = 'shop-order-lines';
       for (const item of order.items || []) {
-        const row = document.createElement('label');
+        const row = document.createElement('p');
         row.className = 'order-item-row';
-        row.textContent = `${item.name} (${item.sku}) · Rs ${item.price} each `;
-        const input = document.createElement('input');
-        input.type = 'number';
-        input.min = '1';
-        input.max = '20';
-        input.value = String(item.qty);
-        input.dataset.sku = item.sku;
-        input.disabled = order.status !== 'placed';
-        row.append(input);
+        row.textContent = `${item.name} (${item.sku}) · Qty ${item.qty} · Rs ${item.price} each`;
         lines.append(row);
       }
       card.append(lines);
       const actions = document.createElement('div');
       actions.className = 'order-actions';
-      const save = document.createElement('button');
-      save.type = 'button';
-      save.className = 'quiet-button';
-      save.textContent = 'Save changes';
-      save.disabled = order.status !== 'placed';
-      save.addEventListener('click', async () => {
-        byId('shop-error').hidden = true;
-        const items = [...lines.querySelectorAll('input')].map((input) => ({
-          sku: input.dataset.sku, qty: Number(input.value),
-        }));
-        try {
-          await api(`/api/shop/orders/${encodeURIComponent(order.order_id)}`, {
-            method: 'PATCH', body: JSON.stringify({ items }),
-          });
-          await loadShop();
-        } catch (problem) {
-          byId('shop-error').textContent = problem.message;
-          byId('shop-error').hidden = false;
-        }
-      });
       const cancel = document.createElement('button');
       cancel.type = 'button';
       cancel.className = 'quiet-button';
       cancel.textContent = 'Request cancellation';
       cancel.disabled = order.status !== 'placed';
+      const notice = document.createElement('p');
+      notice.className = 'shop-order-notice';
+      notice.setAttribute('role', 'status');
+      notice.hidden = true;
       cancel.addEventListener('click', async () => {
-        byId('shop-error').hidden = true;
+        cancel.disabled = true;
+        cancel.textContent = 'Sending request…';
+        notice.className = 'shop-order-notice';
+        notice.textContent = '';
+        notice.hidden = true;
         try {
           const result = await api(`/api/shop/orders/${encodeURIComponent(order.order_id)}/cancel`, { method: 'POST' });
-          byId('shop-error').textContent = `Cancellation request sent as ticket ${result.ticket_id}. Order status remains ${result.order_status} until staff review.`;
-          byId('shop-error').className = 'success-message shop-notice';
-          byId('shop-error').hidden = false;
+          notice.textContent = `Request sent. Ticket ${result.ticket_id} is ${result.status}. Your order remains ${result.order_status} until staff review.`;
+          notice.hidden = false;
+          cancel.textContent = 'Request sent';
         } catch (problem) {
-          byId('shop-error').className = 'error-message';
-          byId('shop-error').textContent = problem.message;
-          byId('shop-error').hidden = false;
+          notice.className = 'shop-order-notice error-message';
+          notice.textContent = problem.message || 'Could not send the cancellation request.';
+          notice.hidden = false;
+          cancel.disabled = false;
+          cancel.textContent = 'Try cancellation again';
         }
       });
-      actions.append(save, cancel);
-      card.append(actions);
+      actions.append(cancel);
+      card.append(actions, notice);
       list.append(card);
     }
   }
@@ -419,7 +431,7 @@
         api('/api/shop/products'), api('/api/shop/orders'),
       ]);
       renderProducts(productResult.products || []);
-      renderShopOrders(orderResult.orders || [], productResult.products || []);
+      renderShopOrders(orderResult.orders || []);
       showView('shop');
     } catch (problem) {
       error.className = 'error-message';

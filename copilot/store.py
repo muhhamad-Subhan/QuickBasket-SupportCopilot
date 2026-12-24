@@ -207,29 +207,6 @@ class Store:
             result.append({"sku": sku, "qty": qty, "price": product["price"]})
         return result
 
-    def edit_customer_order(
-        self, customer_id: str, order_id: str, items: list[dict], known_order_ids=()
-    ) -> dict:
-        """Replace item quantities on a customer's placed order, rechecking the status."""
-        normalized_id = normalize_order_id(order_id)
-        if normalized_id is None or not self.owns_order(customer_id, normalized_id, known_order_ids):
-            return {"ok": False, "status": 404, "error": "Order not found."}
-        raw = self._shop_orders.get(normalized_id, self._orders.get(normalized_id))
-        if raw is None:
-            return {"ok": False, "status": 404, "error": "Order not found."}
-        if raw["status"] != "placed":
-            return {"ok": False, "status": 409, "error": "Only placed orders can be edited."}
-        item_rows = self._validated_order_items(items)
-        if isinstance(item_rows, str):
-            return {"ok": False, "status": 422, "error": item_rows}
-        raw = dict(raw)
-        raw["items"] = item_rows
-        subtotal = sum(line["qty"] * line["price"] for line in item_rows)
-        raw["delivery_fee"] = 0 if subtotal >= 5000 else 150
-        raw["total"] = subtotal + raw["delivery_fee"]
-        self._save_shop_order(customer_id, raw)
-        return {"ok": True, "order_id": normalized_id}
-
     def find_products(self, query: str) -> list[dict]:
         """Find up to five products by name or SKU."""
         search = query.strip().casefold()

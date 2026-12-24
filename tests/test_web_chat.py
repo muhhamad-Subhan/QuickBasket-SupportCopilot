@@ -58,6 +58,20 @@ def test_stream_delivers_reply_and_enter_or_talk_controls_are_wired(tmp_path):
     assert 'activeStream.abort()' in script and 'await activeSend' in script
 
 
+def test_stream_never_exposes_product_tool_json(tmp_path):
+    client = make_client(tmp_path, responses=[
+        {'tool': 'find_products', 'args': {'query': 'egg'}},
+        'Eggs are in stock.',
+    ])
+    token = client.post('/api/login', json={'customer_id': 'C-101', 'last4': '4567'}).json()['token']
+    response = client.post('/api/chat/stream', headers={'Authorization': f'Bearer {token}'}, json={
+        'chat_id': 'product-search', 'message': 'Do you have eggs?',
+    })
+    assert response.status_code == 200
+    assert 'Eggs are in stock.' in response.text
+    assert '"sku"' not in response.text and 'F-106' not in response.text
+
+
 def test_W3_W4_W5_reply_hides_sources_and_keeps_public_ticket_fields(tmp_path):
     script = make_client(tmp_path).get('/static/app.js').text
     assert 'sources' not in script and 'ticket_id' in script and 'staff_reply' in script
@@ -108,7 +122,7 @@ def test_signup_form_and_switch_controls_exist(tmp_path):
     assert '/api/signup' in script and 'Back to log in' in page
 
 
-def test_shop_places_edits_and_lists_only_customer_orders(tmp_path):
+def test_shop_places_and_lists_only_customer_orders_while_basket_is_editable(tmp_path):
     client = make_client(tmp_path)
     first_login = client.post('/api/login', json={'customer_id': 'C-101', 'last4': '4567'}).json()
     first_headers = {'Authorization': f"Bearer {first_login['token']}"}
@@ -121,14 +135,12 @@ def test_shop_places_edits_and_lists_only_customer_orders(tmp_path):
     assert placed.status_code == 201
     order_id = placed.json()['order']['order_id']
     assert placed.json()['order']['status'] == 'placed'
-    edited = client.patch(f'/api/shop/orders/{order_id}', headers=first_headers, json={
+    assert client.patch(f'/api/shop/orders/{order_id}', headers=first_headers, json={
         'items': [{'sku': 'G-201', 'qty': 2}],
-    })
-    assert edited.status_code == 200
-    assert edited.json()['order']['items'][0]['qty'] == 2
-    assert client.patch('/api/shop/orders/QB-1001', headers=first_headers, json={
-        'items': [{'sku': 'F-102', 'qty': 1}],
-    }).status_code == 409
+    }).status_code == 404
+    script = client.get('/static/app.js').text
+    assert 'cart.delete(sku)' in script and "remove.textContent = 'Remove'" in script
+    assert "quantity.type = 'number'" in script and 'Save changes' not in script
 
     second_login = client.post('/api/login', json={'customer_id': 'C-102', 'last4': '5678'}).json()
     second_headers = {'Authorization': f"Bearer {second_login['token']}"}
@@ -137,6 +149,7 @@ def test_shop_places_edits_and_lists_only_customer_orders(tmp_path):
     assert client.patch(f'/api/shop/orders/{order_id}', headers=second_headers, json={
         'items': [{'sku': 'G-201', 'qty': 3}],
     }).status_code == 404
+    assert "out_for_delivery: 'On the way'" in script
 
 
 def test_shop_cancellation_creates_staff_request_without_changing_order_status(tmp_path):
@@ -151,6 +164,9 @@ def test_shop_cancellation_creates_staff_request_without_changing_order_status(t
     assert result.status_code == 200
     assert result.json()['order_status'] == 'placed'
     assert desk.tickets[result.json()['ticket_id']]['reason'] == 'asked_for_human'
+    script = client.get('/static/app.js').text
+    assert "cancel.textContent = 'Sending request…'" in script
+    assert 'notice.textContent = `Request sent.' in script
 
 
 def test_streamed_explicit_refund_uses_the_store_result(tmp_path):
@@ -163,3 +179,13 @@ def test_streamed_explicit_refund_uses_the_store_result(tmp_path):
     assert response.status_code == 200
     assert 'approved for Rs 520' in response.text
     assert 'RF-0001' in response.text
+
+
+def test_stream_failure_shows_a_connection_error_event(tmp_path):
+    client = make_client(tmp_path)
+    token = client.post('/api/login', json={'customer_id': 'C-101', 'last4': '4567'}).json()['token']
+    response = client.post('/api/chat/stream', headers={'Authorization': f'Bearer {token}'}, json={
+        'chat_id': 'failure-check', 'message': 'hello',
+    })
+    assert '"type": "error"' in response.text
+    assert 'Check your connection and try again.' in response.text

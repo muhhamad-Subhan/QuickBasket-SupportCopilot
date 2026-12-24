@@ -413,7 +413,8 @@ def create_app(
                         async for mode, chunk in stream:
                             if mode == "messages":
                                 message, _metadata = chunk
-                                if (hasattr(message, "content")
+                                if (message.__class__.__name__.startswith("AIMessage")
+                                        and hasattr(message, "content")
                                         and not getattr(message, "tool_call_chunks", None)
                                         and not getattr(message, "tool_calls", None)):
                                     delta = visible_text(message.content)
@@ -436,8 +437,10 @@ def create_app(
                 yield f"data: {json.dumps({'type': 'done', 'chat_id': payload.chat_id, 'reply': response_text, 'ticket': ticket}, ensure_ascii=False)}\n\n"
             except GeneratorExit:
                 raise
-            except Exception:
-                yield f"data: {json.dumps({'type': 'error', 'detail': 'I could not finish that reply. Please try again.'})}\n\n"
+            except Exception as error:
+                log_event(log_path, "error", where="web_stream",
+                          error=type(error).__name__, customer_id=customer_id)
+                yield f"data: {json.dumps({'type': 'error', 'detail': 'I could not finish that reply. Check your connection and try again.'})}\n\n"
 
         return StreamingResponse(events(), media_type="text/event-stream",
                                  headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
@@ -476,21 +479,6 @@ def create_app(
         if not result["ok"]:
             return JSONResponse(status_code=422, content={"detail": result["error"]})
         customers[customer_id]["order_ids"].append(result["order_id"])
-        return {"order": store.get_order(result["order_id"])}
-
-    @app.patch("/api/shop/orders/{order_id}")
-    def edit_shop_order(order_id: str, payload: ShopOrderRequest, request: Request):
-        customer_id = current_customer(request)
-        if customer_id is None:
-            return JSONResponse(status_code=401, content={"detail": "Not authenticated."})
-        known = customers.get(customer_id, {}).get("order_ids", [])
-        if not store.owns_order(customer_id, order_id, known):
-            return JSONResponse(status_code=404, content={"detail": "Order not found."})
-        result = store.edit_customer_order(
-            customer_id, order_id, [line.model_dump() for line in payload.items], known
-        )
-        if not result["ok"]:
-            return JSONResponse(status_code=result["status"], content={"detail": result["error"]})
         return {"order": store.get_order(result["order_id"])}
 
     @app.post("/api/shop/orders/{order_id}/cancel")

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QuickBasket Customer Assistant</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div class="brand-mark" aria-hidden="true">Q</div>
+      <div><h1>QuickBasket</h1><p>Customer support</p></div>
+    </header>
+
+    <section id="login-view" class="panel login-panel" aria-labelledby="login-heading">
+      <h2 id="login-heading">Log in to support</h2>
+      <p>Enter your customer ID and the last four digits of your phone number.</p>
+      <form id="login-form">
+        <label for="customer-id">Customer ID</label>
+        <input id="customer-id" name="customer_id" autocomplete="username" required>
+        <label for="last4">Last four phone digits</label>
+        <input id="last4" name="last4" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required>
+        <p id="login-error" class="error-message" role="alert" hidden></p>
+        <button id="login-button" class="primary-button" type="submit">Log in</button>
+      </form>
+      <p class="form-switch">New to QuickBasket? <button id="show-signup" class="text-button" type="button">Sign up</button></p>
+      <p id="signup-success" class="success-message" role="status" hidden></p>
+    </section>
+
+    <section id="signup-view" class="panel login-panel" aria-labelledby="signup-heading" hidden>
+      <h2 id="signup-heading">Create your account</h2>
+      <p>Save your details so you can log in to customer support later.</p>
+      <form id="signup-form">
+        <label for="signup-name">Full name</label>
+        <input id="signup-name" name="name" autocomplete="name" minlength="2" maxlength="80" required>
+        <label for="signup-phone">Phone number</label>
+        <input id="signup-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" minlength="10" maxlength="20" required>
+        <label for="signup-area">Area</label>
+        <input id="signup-area" name="area" autocomplete="address-level2" minlength="2" maxlength="100" required>
+        <p id="signup-error" class="error-message" role="alert" hidden></p>
+        <button id="signup-button" class="primary-button" type="submit">Create account</button>
+      </form>
+      <p class="form-switch"><button id="show-login" class="text-button" type="button">Back to log in</button></p>
+    </section>
+
+    <section id="chat-view" class="panel chat-panel" aria-label="Customer support chat" hidden>
+      <div class="chat-toolbar">
+        <div><h2>Chat with support</h2><p id="welcome-line"></p></div>
+        <div class="toolbar-actions">
+          <button id="new-chat" class="quiet-button" type="button">New chat</button>
+          <button id="shop" class="quiet-button" type="button">Shop</button>
+          <button id="my-tickets" class="quiet-button" type="button">My tickets</button>
+          <button id="logout" class="quiet-button" type="button">Log out</button>
+        </div>
+      </div>
+      <div id="messages" class="messages" aria-live="polite" aria-relevant="additions"></div>
+      <p id="typing-indicator" class="typing-indicator" role="status" hidden>QuickBasket is typing…</p>
+      <p id="chat-error" class="error-message" role="alert" hidden></p>
+      <form id="chat-form" class="composer">
+        <label class="sr-only" for="message-input">Your message</label>
+        <textarea id="message-input" rows="2" maxlength="2000" placeholder="Ask us a question… (Enter to send, Shift+Enter for a new line)" required></textarea>
+        <div class="composer-actions">
+          <button id="talk-to-person" class="quiet-button" type="button">Talk to a person</button>
+          <button id="send-button" class="primary-button" type="submit">Send</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="shop-view" class="panel shop-panel" aria-label="QuickBasket shop" hidden>
+      <div class="chat-toolbar">
+        <div><h2>Shop</h2><p>Browse products and manage your orders</p></div>
+        <button id="shop-back" class="quiet-button" type="button">Back to chat</button>
+      </div>
+      <p id="shop-error" class="error-message" role="alert" hidden></p>
+      <h3 class="section-title">Products</h3>
+      <div id="product-list" class="product-list"></div>
+      <section class="cart-section" aria-labelledby="cart-heading">
+        <h3 id="cart-heading">Your basket</h3>
+        <div id="cart-list"></div>
+        <button id="place-order" class="primary-button" type="button" disabled>Place order</button>
+      </section>
+      <h3 class="section-title">Your orders</h3>
+      <div id="shop-order-list" class="ticket-list"></div>
+    </section>
+
+    <section id="tickets-view" class="panel tickets-panel" aria-label="My tickets" hidden>
+      <div class="chat-toolbar">
+        <div><h2>My tickets</h2><p>Updates from the QuickBasket team</p></div>
+        <button id="back-to-chat" class="quiet-button" type="button">Back to chat</button>
+      </div>
+      <p id="tickets-error" class="error-message" role="alert" hidden></p>
+      <div id="ticket-list" class="ticket-list"></div>
+    </section>
+  </main>
+</body>
+</html>

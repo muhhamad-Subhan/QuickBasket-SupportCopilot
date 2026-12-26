@@ -1,7 +1,7 @@
 # Spec: 08 Evaluation reporting
 
 - Feature: 08 Evaluation reporting
-- Status: Draft
+- Status: Checked
 
 > A spec says WHAT and WHY. Do not write code, file names or libraries here.
 

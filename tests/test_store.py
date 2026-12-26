@@ -124,6 +124,11 @@ def test_R6a_product_search_ignores_case(store):
     assert store.find_products("f-102")[0]["sku"] == "F-102"
 
 
+def test_R6c_multi_product_question_finds_each_named_product(store):
+    results = store.find_products("Do you guys have bread and eggs?")
+    assert {product["sku"] for product in results} >= {"F-103", "F-106"}
+
+
 def test_R6b_empty_and_broad_search(store):
     assert store.find_products("") == []
     assert len(store.find_products("1")) <= 5

@@ -89,6 +89,12 @@ class Store:
         connection.commit()
         return connection
 
+    def close(self) -> None:
+        """Close the optional persistent SQLite connection."""
+        if self._db is not None:
+            self._db.close()
+            self._db = None
+
     def get_order(self, order_id: str) -> dict | None:
         """Return one order with product details and private fields masked."""
         normalized_id = normalize_order_id(order_id)
@@ -208,14 +214,25 @@ class Store:
         return result
 
     def find_products(self, query: str) -> list[dict]:
-        """Find up to five products by name or SKU."""
+        """Find up to five products named in a phrase or identified by SKU."""
         search = query.strip().casefold()
         if not search:
             return []
+        ignored = {
+            "a", "an", "and", "are", "do", "does", "for", "have", "i", "in",
+            "is", "me", "of", "the", "to", "we", "what", "you", "your", "guys",
+        }
+        terms = [term for term in re.findall(r"[a-z0-9]+(?:-[a-z0-9]+)*", search)
+                 if term not in ignored]
+        if not terms:
+            terms = [search]
         matches = (
             product
             for product in self._products
-            if search in product["name"].casefold() or search in product["sku"].casefold()
+            if any(
+                term in product["name"].casefold() or term in product["sku"].casefold()
+                for term in terms
+            )
         )
         return [
             {key: product[key] for key in ("sku", "name", "category", "price", "in_stock")}

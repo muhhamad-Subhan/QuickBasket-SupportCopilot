@@ -48,6 +48,7 @@ def get_model():
             google_api_key=api_key,
             max_retries=2,
             rate_limiter=rate_limiter,
+            request_timeout=45,
         )
     except Exception as error:
         raise RuntimeError(

@@ -4,6 +4,7 @@ import json
 
 from fastapi.testclient import TestClient
 
+from copilot.accounts import CustomerAccounts
 from copilot.api import create_app
 from copilot.customer_agent import load_customers
 from copilot.store import Store
@@ -23,6 +24,7 @@ def make_client(
         search=search or FakeHelpSearch(),
         customers=CUSTOMERS,
         log_path=str(tmp_path / "copilot.jsonl"),
+        accounts=CustomerAccounts(tmp_path / "accounts.db"),
         frontend_origin=origin,
         max_messages=max_messages,
     )

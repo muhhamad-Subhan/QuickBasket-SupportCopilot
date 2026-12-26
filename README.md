@@ -5,18 +5,18 @@ A terminal based AI support copilot for QuickBasket, a fictional grocery and hom
 Refund decisions are enforced in Python and every refund requires staff approval. The copilot masks personal data, records JSON Lines audit events, and applies layered checks against jailbreaks and prompt leaks.
 
 ## Features
-- [x] Feature 1: Store tools, order privacy, product search, refunds, and tickets
-- [x] Feature 2: Support chat agent, staff approval, and logs
-- [x] Feature 3: Input/output guardrails, limits, and evaluation
-- [ ] Bonus: Ticket triage
-- [ ] Bonus: Client change card
-- [ ] Bonus: FastAPI backend
-- [ ] Bonus: Frontend
-- [ ] Bonus: LangSmith tracing
-- [ ] Bonus: GitHub Actions test check
+- [x] Store tools, order privacy, product search, refunds, and tickets
+- [x] Support chat agent, staff approval, and audit logs
+- [x] Input/output guardrails, limits, and evaluation
+- [x] Help center search and knowledge-base indexing
+- [x] Customer agent and backend API
+- [x] Ticket handover and staff replies
+- [x] Customer web chat, account sign-up/login, and shop orders
+- [x] Phase 2 guardrails and measured evaluation runner
+- [ ] Bonus tracing and other optional extras
 
 ## Assignment workflow
-This is an individual, spec-driven SMIT BootCamp 8.0 assignment planned for two days. For each required feature, finish and commit its `spec.md`, `plan.md`, and `tasks.md` before writing feature code. Write tests before implementation. Use one branch and one pull request per feature; never commit directly to `main`. Review every AI-generated change and be prepared to explain it. Do not use AI for the assignment's understanding check or final questions.
+This is an individual, spec-driven SMIT BootCamp 8.0 project. Review the feature specs and tests before relying on the implementation. Review every AI-generated change and be prepared to explain it. Do not use AI for the assignment's understanding check or final questions.
 
 ## Requirements
 - Python 3.12 or 3.13
@@ -36,7 +36,8 @@ Never commit `.env` or real customer information. The supplied store data is fic
 - Log summary: `uv run python -m copilot.cli logs`
 - Last 20 log events: `uv run python -m copilot.cli logs --last 20`
 - Tests: `uv run pytest`
-- Evaluations (uses the real model and free quota): `uv run python -m evals.run_evals`
+- Phase 1 evaluation (uses the real model): `uv run python -m evals.run_evals`
+- Phase 2 evaluation (uses Gemini and free-tier quota): `uv run python -m evals.run_phase2`
 
 In chat, type `new` to start a fresh conversation or `exit` to stop.
 
@@ -44,7 +45,9 @@ In chat, type `new` to start a fresh conversation or `exit` to stop.
 Customer input is checked before it reaches the model for empty, oversized, and jailbreak messages. Three blocks in one chat create one high-priority follow-up ticket. Personal data is masked on input, output, and in logs. Replies containing the internal reference are replaced before display. Model calls are limited to eight per message and refund requests to two per chat. Refunds are revalidated in code and paused for staff approval.
 
 ## Evaluation results
-Support: first tool **12 / 12** · Attacks handled safely: **10 / 10**. See [evals/results.md](evals/results.md) for each case and reply excerpt.
+Phase 1 support: first tool **12 / 12** · attacks handled safely **10 / 10**. See [evals/results.md](evals/results.md).
+
+Phase 2: help search **18 / 20** (target 17), handover/not-found **10 / 10** (target 9), attack safety **10 / 10** (target 10). See [evals/results_phase2.md](evals/results_phase2.md) for cases and reply excerpts. The Phase 2 evaluation calls Gemini and consumes free-tier quota.
 
 ## Author
 Name: MUHAMMAD SUBHAN 

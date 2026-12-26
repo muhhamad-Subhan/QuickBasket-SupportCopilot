@@ -26,6 +26,7 @@ from copilot.customer_agent import (
     chat_once,
     check_login,
     load_customers,
+    is_direct_refund_request,
     try_direct_refund,
 )
 from copilot.knowledge import HelpSearch
@@ -95,6 +96,41 @@ def _bearer_token(request: Request) -> str | None:
     return token
 
 
+def _accept_customer_message(app: FastAPI, customer_id: str) -> bool:
+    """Apply the rolling per-customer message window to every chat endpoint."""
+    now = time.time()
+    recent = [
+        moment
+        for moment in app.state.message_times.get(customer_id, [])
+        if moment > now - WINDOW_SECONDS
+    ]
+    if len(recent) >= app.state.max_messages:
+        return False
+    recent.append(now)
+    app.state.message_times[customer_id] = recent
+    return True
+
+
+def _claim_direct_refund_attempt(
+    app: FastAPI, customer_id: str, chat_id: str, message: str
+) -> bool:
+    """Count direct deterministic refund requests against the chat's two-call cap."""
+    if not is_direct_refund_request(message):
+        return True
+    thread_id = f"{customer_id}:{chat_id}"
+    attempts = app.state.direct_refund_attempts.get(thread_id, 0)
+    if attempts >= 2:
+        return False
+    app.state.direct_refund_attempts[thread_id] = attempts + 1
+    return True
+
+
+_REFUND_LIMIT_REPLY = (
+    "I can't make any more refund requests in this chat. "
+    "A support worker can help with another question."
+)
+
+
 def create_app(
     model=None,
     store=None,
@@ -138,6 +174,7 @@ def create_app(
 
     app.state.sessions = {}
     app.state.message_times = {}
+    app.state.direct_refund_attempts = {}
     app.state.login_failures = {}
     app.state.locked_until = {}
     app.state.max_messages = max_messages
@@ -228,13 +265,7 @@ def create_app(
         if customer_id is None:
             return JSONResponse(status_code=401, content={"detail": "Not authenticated."})
 
-        now = time.time()
-        recent = [
-            moment
-            for moment in app.state.message_times.get(customer_id, [])
-            if moment > now - WINDOW_SECONDS
-        ]
-        if len(recent) >= app.state.max_messages:
+        if not _accept_customer_message(request.app, customer_id):
             log_event(log_path, "rate_limited", level="WARNING", customer_id=customer_id)
             return JSONResponse(
                 status_code=429,
@@ -242,9 +273,6 @@ def create_app(
                     "detail": "Too many messages. Please wait a few minutes and try again."
                 },
             )
-        recent.append(now)
-        app.state.message_times[customer_id] = recent
-
         thread_id = f"{customer_id}:{payload.chat_id}"
         log_event(
             log_path,
@@ -254,6 +282,14 @@ def create_app(
             text=payload.message,
             chars=len(payload.message),
         )
+
+        if not _claim_direct_refund_attempt(
+            request.app, customer_id, payload.chat_id, payload.message
+        ):
+            log_event(log_path, "rate_limited", level="WARNING",
+                      customer_id=customer_id, thread_id=thread_id, rule="refund_limit")
+            return {"chat_id": payload.chat_id, "reply": _REFUND_LIMIT_REPLY,
+                    "sources": [], "ticket": None}
 
         direct_refund = try_direct_refund(
             store, desk, model, log_path, customers, customer_id, payload.message
@@ -342,13 +378,9 @@ def create_app(
         customer_id = current_customer(request)
         if customer_id is None:
             return JSONResponse(status_code=401, content={"detail": "Not authenticated."})
-        now = time.time()
-        recent = [value for value in app.state.message_times.get(customer_id, [])
-                  if value > now - WINDOW_SECONDS]
-        if len(recent) >= app.state.max_messages:
+        if not _accept_customer_message(request.app, customer_id):
+            log_event(log_path, "rate_limited", level="WARNING", customer_id=customer_id)
             return JSONResponse(status_code=429, content={"detail": "Too many messages. Please wait a few minutes and try again."})
-        recent.append(now)
-        app.state.message_times[customer_id] = recent
         thread_id = f"{customer_id}:{payload.chat_id}"
         log_event(log_path, "message_in", thread_id=thread_id,
                   customer_id=customer_id, text=payload.message, chars=len(payload.message))
@@ -356,7 +388,19 @@ def create_app(
         async def events():
             ticket = None
             response_text = ""
+            raw_response_text = ""
+            emitted_response_text = ""
             try:
+                if not _claim_direct_refund_attempt(
+                    request.app, customer_id, payload.chat_id, payload.message
+                ):
+                    log_event(log_path, "rate_limited", level="WARNING",
+                              customer_id=customer_id, thread_id=thread_id,
+                              rule="refund_limit")
+                    response_text = _REFUND_LIMIT_REPLY
+                    yield f"data: {json.dumps({'type': 'delta', 'text': response_text}, ensure_ascii=False)}\n\n"
+                    yield f"data: {json.dumps({'type': 'done', 'chat_id': payload.chat_id, 'reply': response_text, 'ticket': None}, ensure_ascii=False)}\n\n"
+                    return
                 direct_refund = try_direct_refund(
                     store, desk, model, log_path, customers, customer_id, payload.message
                 )
@@ -399,7 +443,7 @@ def create_app(
                         CustomerContext, _CURRENT_CUSTOMER_ID, _evidence,
                         _reply_text, _turn_messages,
                     )
-                    from copilot.customer_replies import visible_text
+                    from copilot.customer_replies import safe_stream_text, visible_text
 
                     token = _CURRENT_CUSTOMER_ID.set(customer_id)
                     final_state = None
@@ -417,10 +461,16 @@ def create_app(
                                         and hasattr(message, "content")
                                         and not getattr(message, "tool_call_chunks", None)
                                         and not getattr(message, "tool_calls", None)):
-                                    delta = visible_text(message.content)
-                                    if delta:
-                                        response_text += delta
-                                        yield f"data: {json.dumps({'type': 'delta', 'text': delta}, ensure_ascii=False)}\n\n"
+                                    chunk_text = visible_text(message.content)
+                                    if chunk_text:
+                                        raw_response_text += chunk_text
+                                        safe_prefix = safe_stream_text(raw_response_text)
+                                        if safe_prefix.startswith(emitted_response_text):
+                                            delta = safe_prefix[len(emitted_response_text):]
+                                            emitted_response_text = safe_prefix
+                                            if delta:
+                                                response_text = emitted_response_text
+                                                yield f"data: {json.dumps({'type': 'delta', 'text': delta}, ensure_ascii=False)}\n\n"
                             elif mode == "values":
                                 final_state = chunk
                     finally:

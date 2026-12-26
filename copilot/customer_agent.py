@@ -94,6 +94,20 @@ def try_direct_refund(store, desk, model, log_path, customers, customer_id, mess
     return {"result": result, "order_id": order_id, "sku": sku, "reason": reason}
 
 
+def is_direct_refund_request(message: str) -> bool:
+    """Return whether a message matches the deterministic direct-refund path."""
+    return bool(
+        re.search(r"\bQB\s*-?\s*\d{4}\b", message, re.IGNORECASE)
+        and re.search(r"\b[A-Z]-\d{3}\b", message, re.IGNORECASE)
+        and re.search(r"\brefund\b", message, re.IGNORECASE)
+        and re.search(
+            r"\b(damaged|wrong\s+item|missing|expired|not\s+working|changed\s+mind)\b",
+            message,
+            re.IGNORECASE,
+        )
+    )
+
+
 @dataclass
 class CustomerContext:
     """The logged-in customer for one agent run."""
@@ -388,8 +402,10 @@ def build_customer_agent(
     instructions = (
         "You are QuickBasket's customer assistant on the website. "
         "Answer help questions only from search_help results, but never name or cite a source. "
-        "Keep normal answers concise, usually one or two sentences. If search_help says the answer was not found, "
-        "say so and offer a support ticket; never guess a policy. "
+        "Keep normal answers concise, usually one or two sentences. A passage that is merely related is not enough: "
+        "it must directly answer the specific question. If no passage directly answers it, reply exactly: "
+        "Sorry, I couldn't find that in our help center. Would you like me to create a support ticket? "
+        "Never fill gaps with general knowledge or guess current facts such as hiring, products, services or locations. "
         "For every refund question or request, call check_refund or request_refund and follow its exact result. "
         "Never decide refund eligibility from generic policy text; use the order status, item, reason and time-window result returned by the store tool. "
         "When request_refund returns paid, tell the customer the actual amount and refund ID. "

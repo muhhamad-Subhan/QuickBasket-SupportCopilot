@@ -147,6 +147,7 @@
       });
       token = result.token;
       customerName = result.name;
+      cart.clear();
       byId('welcome-line').textContent = `Hello, ${customerName}`;
       byId('messages').replaceChildren();
       chatId = newChatId();
@@ -468,6 +469,7 @@
     catch { /* clear local session even if the server is unavailable */ }
     token = null;
     customerName = '';
+    cart.clear();
     chatId = newChatId();
     byId('messages').replaceChildren();
     byId('login-form').reset();

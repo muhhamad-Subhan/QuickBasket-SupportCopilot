@@ -41,6 +41,31 @@ Never commit `.env` or real customer information. The supplied store data is fic
 
 In chat, type `new` to start a fresh conversation or `exit` to stop.
 
+## Vercel demo deployment
+
+The FastAPI app has a Vercel entry point in `vercel_app.py`. Vercel detects the
+Python/FastAPI project from `pyproject.toml`; deploy the repository root.
+
+Before deploying:
+
+1. Create a hosted Qdrant collection and index the supplied help pages into it.
+   The collection must use the same embedding model and dimension configured below.
+2. Add these environment variables in the Vercel project settings:
+   `GOOGLE_API_KEY`, `MODEL`, `STORE_TODAY`, `REQUESTS_PER_MINUTE`,
+   `EMBEDDING_MODEL`, `EMBEDDING_DIM`, `QDRANT_URL`, `QDRANT_API_KEY`,
+   `QDRANT_COLLECTION`, `MIN_SCORE`, and `DB_PATH`.
+3. For a short-lived demo only, set `DB_PATH=/tmp/quickbasket.db`. Set
+   `LOG_PATH=/tmp/quickbasket.jsonl` if you want to override the default log path.
+4. Deploy, then check `/api/health` and open `/` on the deployment URL.
+
+This setup is suitable for a demo with fictional data. `/tmp` is temporary and
+local to a Vercel function instance. Accounts, shop orders, tickets, refunds,
+and login/rate-limit state are therefore not durable or shared across instances.
+Do not use this configuration for real customers. A public, persistent
+deployment needs a shared database and shared session/rate-limit storage; the
+current app uses SQLite and per-process state. Never add provider keys to Git;
+enter them as Vercel environment variables instead.
+
 ## Guardrails
 Customer input is checked before it reaches the model for empty, oversized, and jailbreak messages. Three blocks in one chat create one high-priority follow-up ticket. Personal data is masked on input, output, and in logs. Replies containing the internal reference are replaced before display. Model calls are limited to eight per message and refund requests to two per chat. Refunds are revalidated in code and paused for staff approval.
 

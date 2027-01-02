@@ -46,17 +46,24 @@ In chat, type `new` to start a fresh conversation or `exit` to stop.
 The FastAPI app has a Vercel entry point in `vercel_app.py`. Vercel detects the
 Python/FastAPI project from `pyproject.toml`; deploy the repository root.
 
-Before deploying:
+For the bundled demo, set these variables in Vercel's Production environment:
 
-1. Create a hosted Qdrant collection and index the supplied help pages into it.
-   The collection must use the same embedding model and dimension configured below.
-2. Add these environment variables in the Vercel project settings:
-   `GOOGLE_API_KEY`, `MODEL`, `STORE_TODAY`, `REQUESTS_PER_MINUTE`,
-   `EMBEDDING_MODEL`, `EMBEDDING_DIM`, `QDRANT_URL`, `QDRANT_API_KEY`,
-   `QDRANT_COLLECTION`, `MIN_SCORE`, and `DB_PATH`.
-3. For a short-lived demo only, set `DB_PATH=/tmp/quickbasket.db`. Set
-   `LOG_PATH=/tmp/quickbasket.jsonl` if you want to override the default log path.
-4. Deploy, then check `/api/health` and open `/` on the deployment URL.
+- `GOOGLE_API_KEY` (secret, from Google AI Studio)
+- `MODEL=google_genai:gemini-3.1-flash-lite`
+
+Leave `QDRANT_URL` and `QDRANT_API_KEY` unset. The Vercel entry point loads
+`data/help-vectors.json.gz` into an in-memory Qdrant collection. It pairs each
+vector with the matching Markdown section by content hash. The bundle uses
+`gemini-embedding-001` with 768 dimensions. Keep these defaults for queries.
+The local CLI continues using its normal index. Rebuilding that index does
+not update the bundle. Refresh the bundle when changing the help content
+or switch to an indexed hosted collection by setting `QDRANT_URL`,
+`QDRANT_API_KEY` and `QDRANT_COLLECTION`.
+
+On Vercel, SQLite and logs default to `/tmp/quickbasket.db` and
+`/tmp/quickbasket.jsonl`. Leave `DB_PATH` and `LOG_PATH` unset to use
+these defaults. Redeploy after saving settings. Check `/api/health` for
+`{"status":"ok"}`, open `/`, then try the demo login and ask about delivery areas.
 
 This setup is suitable for a demo with fictional data. `/tmp` is temporary and
 local to a Vercel function instance. Accounts, shop orders, tickets, refunds,

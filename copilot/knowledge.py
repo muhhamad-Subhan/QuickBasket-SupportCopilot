@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import gzip
+import hashlib
+import json
 import re
 import os
 from pathlib import Path
@@ -11,7 +14,7 @@ from langchain_core.embeddings import Embeddings
 from langchain_qdrant import QdrantVectorStore
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from qdrant_client import QdrantClient
-from qdrant_client.models import Distance, Filter, FilterSelector, VectorParams
+from qdrant_client.models import Distance, Filter, FilterSelector, PointStruct, VectorParams
 
 
 def load_help_pages(folder: str | Path = 'data/help') -> list[Document]:
@@ -69,6 +72,28 @@ def build_index(
     if chunks:
         QdrantVectorStore(client=client, collection_name=collection, embedding=embeddings).add_documents(chunks)
     return {'pages': len(pages), 'chunks': len(chunks)}
+
+
+def bundled_client(collection: str) -> QdrantClient:
+    """Load precomputed help vectors into a private in-memory collection."""
+    data = Path(__file__).resolve().parent.parent / "data"
+    with gzip.open(data / "help-vectors.json.gz", "rt", encoding="utf8") as file:
+        vectors = json.load(file)
+    chunks = split_pages(load_help_pages(data / "help"))
+    points = []
+    for index, chunk in enumerate(chunks):
+        key = hashlib.sha256(chunk.page_content.encode()).hexdigest()
+        if key not in vectors:
+            raise RuntimeError("The bundled index is missing a help section. Refresh the vectors.")
+        points.append(PointStruct(
+            id=index,
+            vector=vectors[key],
+            payload={"page_content": chunk.page_content, "metadata": chunk.metadata},
+        ))
+    client = QdrantClient(":memory:")
+    client.create_collection(collection, vectors_config=VectorParams(size=768, distance=Distance.COSINE))
+    client.upsert(collection, points=points)
+    return client
 
 
 class HelpSearch:

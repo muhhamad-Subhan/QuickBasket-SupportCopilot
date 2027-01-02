@@ -10,11 +10,30 @@
   let activeSend = null;
   const cart = new Map();
 
+  byId('help').onclick = () => document.querySelector('dialog').showModal();
+  byId('reveal').onclick = () => {
+    const visible = byId('last4').type === 'password';
+    byId('last4').type = visible ? 'text' : 'password';
+    byId('reveal').setAttribute('aria-pressed', String(visible));
+  };
+  byId('demo').onclick = () => {
+    byId('customer-id').value = 'C-101';
+    byId('last4').value = '4567';
+    byId('login-form').requestSubmit();
+  };
+  document.querySelectorAll('.suggestions button').forEach(button => {
+    button.onclick = () => {
+      byId('message-input').value = button.textContent;
+      byId('chat-form').requestSubmit();
+    };
+  });
+
   function newChatId() {
     return globalThis.crypto?.randomUUID?.() || `chat-${Date.now()}-${Math.random().toString(16).slice(2)}`;
   }
 
   function showView(name) {
+    document.body.dataset.view = name;
     for (const [key, view] of Object.entries(views)) view.hidden = key !== name;
   }
 
@@ -135,7 +154,7 @@
     event.preventDefault();
     const button = byId('login-button');
     const error = byId('login-error');
-    button.disabled = true;
+    button.disabled = byId('demo').disabled = true;
     error.hidden = true;
     try {
       const result = await api('/api/login', {
@@ -157,7 +176,7 @@
       error.textContent = problem.message || 'Could not log in. Check your details and try again.';
       error.hidden = false;
     } finally {
-      button.disabled = false;
+      button.disabled = byId('demo').disabled = false;
     }
   });
 
@@ -190,6 +209,9 @@
           area: byId('signup-area').value.trim(),
         }),
       });
+      byId('login-error').hidden = true;
+      byId('last4').type = 'password';
+      byId('reveal').setAttribute('aria-pressed', 'false');
       byId('customer-id').value = result.customer_id;
       byId('last4').value = phone.replace(/\D/g, '').slice(-4);
       byId('signup-form').reset();
@@ -473,6 +495,10 @@
     chatId = newChatId();
     byId('messages').replaceChildren();
     byId('login-form').reset();
+    byId('chat-form').reset();
+    byId('signup-success').hidden = true;
+    byId('last4').type = 'password';
+    byId('reveal').setAttribute('aria-pressed', 'false');
     showView('login');
     byId('customer-id').focus();
   });

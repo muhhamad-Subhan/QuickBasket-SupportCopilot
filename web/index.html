@@ -3,35 +3,49 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>QuickBasket Customer Assistant</title>
+  <meta name="theme-color" content="#082018">
+  <meta name="description" content="QuickBasket customer care, order support and neighborhood grocery shopping in Karachi.">
+  <title>QuickBasket — Fresh picks. Clear answers.</title>
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/app.js" defer></script>
 </head>
 <body>
   <main class="app-shell">
-    <header class="topbar">
-      <div class="brand-mark" aria-hidden="true">Q</div>
-      <div><h1>QuickBasket</h1><p>Customer support</p></div>
+    <header class="feature">
+      <img class="scene" draggable="false" src="/static/market.jpg" alt="" fetchpriority="high">
+      <h1><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 16h32l-4 16q-.4 2-3 2H11q-2.6 0-3-2zM12 16l6-10m10 10L22 6M3 16h34M15 22l1 6m8 0 1-6"/></svg>QuickBasket</h1>
+      <div class="caption">
+        <h2 id="headline">Fresh picks.<br><em>Clear answers.</em></h2>
+      </div>
     </header>
-
+    <div class="app-stage">
+    <button class="help" id="help"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.2Q12 12 12 14m0 3h.01"/></svg>Need help?</button>
+    <dialog aria-labelledby="help-title">
+      <h2 id="help-title">Account help</h2>
+      <p>Use the customer ID you received at sign-up and the last four digits of the same phone number. Your ID looks like C-101.</p>
+      <p>Exploring QuickBasket? Choose the demo account to try the shop and support chat with sample data.</p>
+      <form method="dialog"><button class="primary-button">Got it</button></form>
+    </dialog>
     <section id="login-view" class="panel login-panel" aria-labelledby="login-heading">
-      <h2 id="login-heading">Log in to support</h2>
-      <p>Enter your customer ID and the last four digits of your phone number.</p>
+      <h2 id="login-heading">Welcome back</h2>
+      <p>Log in to shop, track orders, and get support.</p>
+      <p id="signup-success" class="success-message" role="status" hidden></p>
       <form id="login-form">
         <label for="customer-id">Customer ID</label>
-        <input id="customer-id" name="customer_id" autocomplete="username" required>
-        <label for="last4">Last four phone digits</label>
-        <input id="last4" name="last4" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required>
+        <div class="field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg><input placeholder="e.g. C-101" id="customer-id" name="customer_id" autocomplete="username" required></div>
+        <label for="last4">Last 4 digits of your phone number</label>
+        <div class="field"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg><input type="password" placeholder="&#8226;&#8226;&#8226;&#8226;" id="last4" name="last4" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required><button type="button" id="reveal" aria-label="Show phone digits" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 12Q12-4 22 12 12 28 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
         <p id="login-error" class="error-message" role="alert" hidden></p>
-        <button id="login-button" class="primary-button" type="submit">Log in</button>
+        <button id="login-button" class="primary-button" type="submit">Log in <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
       </form>
+      <div class="or">or</div>
+      <button id="demo" class="quiet-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3q1 9 9 10-8 1-9 9-1-8-9-9 8-1 9-10ZM19 2v6m-3-3h6"/></svg>Try demo account</button>
       <p class="form-switch">New to QuickBasket? <button id="show-signup" class="text-button" type="button">Sign up</button></p>
-      <p id="signup-success" class="success-message" role="status" hidden></p>
     </section>
 
     <section id="signup-view" class="panel login-panel" aria-labelledby="signup-heading" hidden>
       <h2 id="signup-heading">Create your account</h2>
-      <p>Save your details so you can log in to customer support later.</p>
+      <p>Use sample details for this demo. You will receive a customer ID when you sign up.</p>
       <form id="signup-form">
         <label for="signup-name">Full name</label>
         <input id="signup-name" name="name" autocomplete="name" minlength="2" maxlength="80" required>
@@ -55,6 +69,7 @@
           <button id="logout" class="quiet-button" type="button">Log out</button>
         </div>
       </div>
+      <div class="suggestions"><h3>How can I help?</h3><button>Where is my order?</button><button>Can I pay by card?</button><button>Do you have bread and eggs?</button></div>
       <div id="messages" class="messages" aria-live="polite" aria-relevant="additions"></div>
       <p id="typing-indicator" class="typing-indicator" role="status" hidden>QuickBasket is typing…</p>
       <p id="chat-error" class="error-message" role="alert" hidden></p>
@@ -93,6 +108,7 @@
       <p id="tickets-error" class="error-message" role="alert" hidden></p>
       <div id="ticket-list" class="ticket-list"></div>
     </section>
+    </div>
   </main>
 </body>
 </html>
